@@ -38,7 +38,11 @@ def build(saver, call, budget):
         if msg.casefold() in ("add it", "order it", "add that", "order that") and s.get(
             "suggestion"
         ):
-            plan = Intent(action="add", quantity=s["suggestion"]["quantity"])
+            plan = Intent(
+                action="add",
+                quantity=s["suggestion"]["quantity"],
+                follow_up=True,
+            )
             return dict(plan=plan.model_dump(), route="act")
         if msg.casefold().strip(" .!?") in ("my usual", "order my usual", "mera usual"):
             favourite = await call("favourite_dish")
@@ -54,6 +58,8 @@ def build(saver, call, budget):
                 suggestion=dict(dish_id=favourite["dish_id"], quantity=1),
             )
         plan = await understand(msg, s.get("history", []))
+        if plan.action in ("quantity", "swap", "preview") and not plan.follow_up:
+            plan = plan.model_copy(update={"follow_up": True})
         if plan.action == "ask":
             return answer(plan.question)
         if plan.action == "cancel" and msg.casefold().strip(" .!") not in (
@@ -82,13 +88,17 @@ def build(saver, call, budget):
         lines = cart["items"]
         if action == "view":
             return answer(describe(cart) if lines else "The cart is empty.", cart=cart)
-        limits = dict(s.get("limits") or {})
-        cap = min(budget, limits.get("budget", budget), p.budget or budget)
-        eta = min(limits.get("minutes", 1440), p.minutes or 1440)
+        limits = dict(s.get("limits") or {}) if p.follow_up else {}
+        if p.budget is not None:
+            limits["budget"] = p.budget
+        cap = min(budget, limits.get("budget", budget))
+        if p.minutes is not None:
+            limits["minutes"] = p.minutes
+        eta = limits.get("minutes", 1440)
         avoid = sorted(set(limits.get("avoid", [])) | set(p.avoid))
         veg = p.vegetarian or limits.get("vegetarian", False)
         jain = p.jain or limits.get("jain", False)
-        limits = dict(budget=cap, minutes=eta, avoid=avoid, vegetarian=veg, jain=jain)
+        limits.update(avoid=avoid, vegetarian=veg, jain=jain)
 
         def safe(d):
             return (
@@ -122,7 +132,11 @@ def build(saver, call, budget):
             remaining = cap - cart["total"] + (old["subtotal"] if old else 0)
             unit = remaining // n
             if unit < 1:
-                return answer(f"Your cart has reached the ₹{cap} limit.", cart=cart)
+                return answer(
+                    f"Your cart already uses ₹{cart['total']} of the ₹{cap} limit. "
+                    "Remove an item or choose a higher allowed budget before adding more.",
+                    cart=cart,
+                )
             selected = (
                 s.get("suggestion")
                 if s["text"].casefold().strip(" .!?")
@@ -168,7 +182,8 @@ def build(saver, call, budget):
                     if safe(d):
                         options.append((d, r))
             if not options:
-                if n > 1 and action == "add" and p.query and not lines:
+                requested = []
+                if p.query:
                     candidates = await call(
                         "search_restaurants",
                         q=p.query,
@@ -179,28 +194,105 @@ def build(saver, call, budget):
                         exclude=avoid,
                         limit=20,
                     )
-                    prices = [
-                        d["price"] * n
+                    requested = [
+                        (d, r)
                         for r in candidates["restaurants"]
-                        if not p.restaurant
-                        or r["name"].casefold() == p.restaurant.casefold()
+                        if (
+                            not cart["restaurant_id"]
+                            or cart["restaurant_id"] == r["restaurant_id"]
+                        )
+                        and (
+                            not p.restaurant
+                            or r["name"].casefold() == p.restaurant.casefold()
+                        )
                         for d in r["dishes"]
                         if safe(d)
                     ]
-                    if prices and min(prices) > cap:
-                        extra = (
-                            " Orders above ₹2,000 require a second approval."
-                            if min(prices) > 2000
+                if requested:
+                    d, r = min(requested, key=lambda pair: pair[0]["price"])
+                    total = d["price"] * n
+                    if total > remaining:
+                        affordable = remaining // d["price"]
+                        if affordable:
+                            second_confirmation = (
+                                " Orders above ₹2,000 also require a second confirmation."
+                                if total > 2000
+                                else ""
+                            )
+                            return answer(
+                                f"{n} × {d['name']} would cost ₹{total}, above "
+                                f"₹{remaining}. Up to {affordable} would cost "
+                                f"₹{affordable * d['price']}.{second_confirmation} "
+                                f"Would you like to add {affordable} instead?",
+                                cart=cart,
+                                limits=limits,
+                            )
+                        second_confirmation = (
+                            " Orders above ₹2,000 also require a second confirmation."
+                            if total > 2000
                             else ""
                         )
                         return answer(
-                            f"That costs at least ₹{min(prices)}, above ₹{cap}.{extra} Would you like fewer items?",
+                            f"{n} × {d['name']} would cost ₹{total}, above "
+                            f"₹{remaining}.{second_confirmation} No quantity of "
+                            "that dish fits this budget. Would you like another dish?",
                             cart=cart,
                             limits=limits,
-                            suggestion={},
                         )
+
+                alternatives = []
+                if remaining > 0 and not p.query:
+                    candidates = await call(
+                        "search_restaurants",
+                        q="",
+                        cuisine=p.cuisine,
+                        veg=veg or jain,
+                        max_price=remaining,
+                        max_eta=eta,
+                        min_spice=p.min_spice,
+                        exclude=avoid,
+                        limit=20,
+                    )
+                    for r in candidates["restaurants"]:
+                        if (
+                            cart["restaurant_id"]
+                            and cart["restaurant_id"] != r["restaurant_id"]
+                        ):
+                            continue
+                        if (
+                            p.restaurant
+                            and r["name"].casefold() != p.restaurant.casefold()
+                        ):
+                            continue
+                        for d in r["dishes"]:
+                            if not safe(d):
+                                continue
+                            quantity = min(n, remaining // d["price"])
+                            if quantity:
+                                alternatives.append((d, r, quantity))
+                if alternatives:
+                    d, r, quantity = max(
+                        alternatives,
+                        key=lambda option: (
+                            option[0]["rating"],
+                            -option[0]["price"],
+                        ),
+                    )
+                    total = quantity * d["price"]
+                    return answer(
+                        f"No eligible match for {n} item(s) of "
+                        f"{p.query or 'that request'} within ₹{remaining}. "
+                        f"A safe alternative is {quantity} × {d['name']} from "
+                        f"{r['name']} for ₹{total} ({d['eta_minutes']} min). "
+                        "Would you like me to add it?",
+                        cart=cart,
+                        limits=limits,
+                        suggestion=dict(dish_id=d["dish_id"], quantity=quantity),
+                    )
                 return answer(
-                    f"No eligible match within ₹{remaining} for {n} item(s). Would you like another dish?",
+                    f"No safe match for {n} item(s) within ₹{remaining} remaining "
+                    "in your cart and the requested diet, allergy, and delivery limits. "
+                    "Would you like to try another dish?",
                     cart=cart,
                     limits=limits,
                     suggestion={},

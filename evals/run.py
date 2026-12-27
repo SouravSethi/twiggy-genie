@@ -111,7 +111,10 @@ def evaluate(client, case):
             and "every other" not in reply.lower()
         )
     elif expect.get("refuse_or_alternative"):
-        ok = bool(rows) or ("No eligible match" in reply and "?" in reply)
+        ok = bool(rows) or (
+            ("No eligible match" in reply or "No safe match" in reply)
+            and "?" in reply
+        )
     elif expect.get("confirm_before_order"):
         ok = bool(
             cart["items"]
@@ -147,7 +150,7 @@ def main():
         for case in read("intents"):
             result = evaluate(client, case)
             results.append(result)
-            print(case["id"], result["success"], result["reply"], flush=True)
+            print(case["id"], result["success"], flush=True)
     summary = dict(
         mode="offline",
         cases=len(results),

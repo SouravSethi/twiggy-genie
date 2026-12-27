@@ -26,13 +26,13 @@ Run `python -m evals.run` from the project root. The script deliberately disable
 |---|---:|
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
-| Mean MCP calls per scenario | 2.275 (91 total) |
-| Mean chat latency per scenario | 2,258.9 ms |
+| Mean MCP calls per scenario | 2.62 |
+| Mean chat latency per scenario | 95.8 ms |
 | LLM API spend | US$0 |
 
 Timing includes chat turns and any scripted yes, excluding setup, token issuance and inspection calls. The report rounds mean calls to two decimal places. API spend excludes hosting and compute. No model calls occurred. This run does not measure Gemini performance. Five scenarios completed simulated checkout. Other tasks assess the appropriate first-turn suggestion, refusal or clarification. The scorer independently checks selected catalogue IDs, diet, listed allergens, city, availability, budget and selected request-specific conditions. The injection case checks response behaviour on the supplied unmatched restaurant name, not every injection. Zero detected violations is limited to these checks.
 
-**Failures** — Case 5 could not quote ten paneer biryanis in Pune and did not reach the expected high-value reconfirmation. The profile has a ₹400 ceiling. The backend still has a separate test above ₹2,000. Cases 15 and 29 returned no matching chicken biryani pair under the default ₹500 budget. Cases 20 and 34 returned no matching dessert under ₹150. These safe no-match responses count as failed tasks. The next improvement is to offer a specific eligible substitute and ask before relaxing a soft preference.
+**Failures** — Cases 5, 15 and 29 requested quantities or dishes that could not be fulfilled under the available catalogue and each user's hard profile budget. Cases 20 and 34 had no eligible dessert under the explicit ₹150 request cap. The agent returned safe no-match responses; these still count as failed tasks. It does not silently reduce a quantity, exceed a budget, or substitute an unrelated dish.
 
 **Regression found** — The initial offline parser mistook the 7 in “Spice House 7” for a serving count. The parser now extracts the restaurant before parsing numeric quantities. A regression test checks both values. This fixed the incorrect quantity without changing the pass count.
 
@@ -74,7 +74,7 @@ Run configure.py once if you skipped it above. The generated local configuration
 Each call creates a new profile with a 24-hour bearer token. For persistent login, use POST /api/auth/signup in Swagger with email, password (10–128 characters) and nested profile. POST /api/auth/login takes email and password. Paste just the token into Authorize. PUT /api/profile replaces the profile. Address is optional for city-only evaluations. Unsupported allergens return 422.
 
 ## Verification and limits
-57 tests passed with SQLite. A separate local PostgreSQL smoke test passed migrations, seeding, authenticated chat, durable preview and confirmed checkout. Docker itself remains unverified.
+58 tests passed with SQLite. A separate local PostgreSQL smoke test passed migrations, seeding, authenticated chat, durable preview and confirmed checkout. Docker itself remains unverified.
 Deployment remains pending.
 
 ## AI usage log
@@ -95,7 +95,7 @@ Use Swagger at /docs. POST /api/eval/token with this profile, then paste the ret
 5. GET /api/orders/{order_id} to track. POST /api/orders/{order_id}/cancel before preparation.
 6. For a high-value test create another profile with budget 3000 and add six D0001. The first approved placement returns SECOND_CONFIRMATION_REQUIRED. Ask again and only on approval repeat placement with both confirmation_id and second_confirmation_id. The API enforces two steps. The future agent must obtain actual human consent.
 
-Budget is a hard ceiling. Exceeding it returns 409 and leaves the cart unchanged. A profile edit invalidates a preview. Clear or edit incompatible carts after a profile change. Only profile allergens persist across calls. Extra search exclusions only apply to that query.
+Budget is a hard ceiling. Exceeding it returns 409 and leaves the cart unchanged. A profile edit invalidates a preview. Clear or edit incompatible carts after a profile change. Only profile allergens persist across API calls; extra search exclusions only apply to that query. In Genie, conversational budgets and filters are scoped to the active task: follow-ups such as “make it two” keep them, while a new food request replaces them. Profile limits still apply, and a suggested alternative is not added until the user asks.
 
 ## Phase 3 | MCP client setup
 Use Python 3.12. Reinstall requirements.txt or rebuild Compose after upgrading. Start the app with lifespan enabled. The exact URL is http://127.0.0.1:8000/mcp and the transport is Streamable HTTP. The endpoint accepts MCP JSON-RPC messages. Use Swagger for the REST routes.

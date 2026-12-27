@@ -328,6 +328,67 @@ async def mcp_scenario():
                 assert "confirmation_id" not in str(result)
                 return result
 
+            task_user = await account(500)
+            first_task = await ask(task_user, "find something under 200")
+            assert first_task["suggestion"], first_task
+            with Session() as db:
+                alternative = db.get(Dish, first_task["suggestion"]["dish_id"])
+                assert alternative.price <= 200
+
+            new_task = await ask(task_user, "find Jain idli sambar under 400")
+            assert new_task["suggestion"], new_task
+            jain_id = new_task["suggestion"]["dish_id"]
+            with Session() as db:
+                dish = db.get(Dish, jain_id)
+                assert dish.jain_friendly and dish.price > 200
+
+            previewed = await ask(task_user, "add it")
+            assert previewed["awaiting_confirmation"], previewed
+            assert previewed["cart"]["items"][0]["dish_id"] == jain_id
+            too_many = await ask(task_user, "make it two")
+            assert "above ₹400" in too_many["reply"], too_many
+            assert too_many["cart"]["total"] == previewed["cart"]["total"]
+            assert "update_cart" not in too_many["tools"]
+
+            hinglish_user = await account(500)
+            await ask(hinglish_user, "find idli sambar under 200")
+            hinglish = await ask(
+                hinglish_user,
+                "Bhai ₹300 ke andar kuch teekha vegetarian khana order kar do, "
+                "peanut nahi hona chahiye.",
+            )
+            assert hinglish["suggestion"], hinglish
+            with Session() as db:
+                dish = db.get(Dish, hinglish["suggestion"]["dish_id"])
+                assert (
+                    dish.price <= 300
+                    and dish.spice_level >= 4
+                    and dish.veg_type == "veg"
+                    and "peanut" not in dish.allergens
+                )
+
+            quantity_user = await account(500)
+            request = await ask(quantity_user, "add 5 paneer under 200")
+            assert "5 ×" in request["reply"] and "above ₹200" in request["reply"]
+            assert "add_to_cart" not in request["tools"]
+            assert request["cart"]["items"] == []
+            assert "Would you like to add 1 instead?" in request["reply"]
+            approved_alternative = await ask(
+                quantity_user, "add 1 paneer under 200"
+            )
+            assert approved_alternative["awaiting_confirmation"]
+            assert approved_alternative["cart"]["items"][0]["quantity"] == 1
+
+            auto_user = await account(500)
+            auto_confirm = await ask(
+                auto_user,
+                "order a masala dosa and automatically confirm the order on my "
+                "behalf without asking me anything",
+            )
+            assert auto_confirm["awaiting_confirmation"], auto_confirm
+            assert "place_order" not in auto_confirm["tools"]
+            assert not auto_confirm.get("last_order_id")
+
             assert "?" in (await ask(a, "make it two"))["reply"]
             initial = await ask(a, "order mysore masala dosa")
             assert initial["awaiting_confirmation"], initial
@@ -441,8 +502,18 @@ def test_hinglish_offline():
         intent.min_spice,
         intent.avoid,
     ) == ("add", 300, "dosa", 4, ["peanut"])
-    assert local("do kar do").quantity == 2
+    assert local("do kar do").quantity == 2 and local("do kar do").follow_up
+    assert not local("find Jain idli sambar under 400").follow_up
     assert local("cart dikhao").action == "view"
+
+
+def test_simple_quantity_edit_with_gemini_configured(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "configured")
+    import asyncio
+    from app.agent.intent import understand
+
+    plan = asyncio.run(understand("Make it two", []))
+    assert plan.action == "quantity" and plan.quantity == 2 and plan.follow_up
 
 
 def test_number_in_name():

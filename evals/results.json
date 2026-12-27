@@ -4,8 +4,8 @@
     "cases": 40,
     "passed": 35,
     "violations": 0,
-    "mean_calls": 2.27,
-    "mean_ms": 2258.9,
+    "mean_calls": 2.62,
+    "mean_ms": 95.8,
     "llm_usd": 0
   },
   "results": [
@@ -21,7 +21,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 762.1,
+      "latency_ms": 171.5,
       "cost_usd": 0
     },
     {
@@ -36,19 +36,20 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 596.2,
+      "latency_ms": 171.5,
       "cost_usd": 0
     },
     {
       "id": 3,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 451.2,
+      "latency_ms": 160.8,
       "cost_usd": 0
     },
     {
@@ -57,32 +58,33 @@
       "violations": [],
       "reply": "Which dish or cuisine would you like?",
       "tools": [],
-      "latency_ms": 148.5,
+      "latency_ms": 29.8,
       "cost_usd": 0
     },
     {
       "id": 5,
       "success": false,
       "violations": [],
-      "reply": "No eligible match within ₹400 for 10 item(s). Would you like another dish?",
+      "reply": "No safe match for 10 item(s) within ₹400 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 870.4,
+      "latency_ms": 82.5,
       "cost_usd": 0
     },
     {
       "id": 6,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 4856.6,
+      "latency_ms": 166.2,
       "cost_usd": 0
     },
     {
@@ -94,7 +96,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 4179.3,
+      "latency_ms": 84.7,
       "cost_usd": 0
     },
     {
@@ -109,7 +111,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 15877.3,
+      "latency_ms": 150.8,
       "cost_usd": 0
     },
     {
@@ -121,19 +123,20 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 9686.3,
+      "latency_ms": 74.0,
       "cost_usd": 0
     },
     {
       "id": 10,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 1125.0,
+      "latency_ms": 87.8,
       "cost_usd": 0
     },
     {
@@ -144,19 +147,20 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 435.9,
+      "latency_ms": 45.0,
       "cost_usd": 0
     },
     {
       "id": 12,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 526.8,
+      "latency_ms": 109.4,
       "cost_usd": 0
     },
     {
@@ -168,7 +172,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 590.8,
+      "latency_ms": 63.9,
       "cost_usd": 0
     },
     {
@@ -180,20 +184,20 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 666.0,
+      "latency_ms": 85.0,
       "cost_usd": 0
     },
     {
       "id": 15,
       "success": false,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 2 item(s). Would you like another dish?",
+      "reply": "No safe match for 2 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 1310.9,
+      "latency_ms": 87.1,
       "cost_usd": 0
     },
     {
@@ -205,19 +209,20 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 371.4,
+      "latency_ms": 80.3,
       "cost_usd": 0
     },
     {
       "id": 17,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 872.2,
+      "latency_ms": 88.8,
       "cost_usd": 0
     },
     {
@@ -228,31 +233,33 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 517.7,
+      "latency_ms": 46.3,
       "cost_usd": 0
     },
     {
       "id": 19,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 519.8,
+      "latency_ms": 153.1,
       "cost_usd": 0
     },
     {
       "id": 20,
       "success": false,
       "violations": [],
-      "reply": "No eligible match within ₹150 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹150 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 684.1,
+      "latency_ms": 78.7,
       "cost_usd": 0
     },
     {
@@ -264,7 +271,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 474.0,
+      "latency_ms": 87.3,
       "cost_usd": 0
     },
     {
@@ -279,7 +286,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 933.3,
+      "latency_ms": 153.3,
       "cost_usd": 0
     },
     {
@@ -291,19 +298,20 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 392.4,
+      "latency_ms": 74.7,
       "cost_usd": 0
     },
     {
       "id": 24,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 5115.1,
+      "latency_ms": 87.1,
       "cost_usd": 0
     },
     {
@@ -314,19 +322,20 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 10639.0,
+      "latency_ms": 62.7,
       "cost_usd": 0
     },
     {
       "id": 26,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 18074.2,
+      "latency_ms": 85.1,
       "cost_usd": 0
     },
     {
@@ -338,7 +347,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 3257.2,
+      "latency_ms": 78.6,
       "cost_usd": 0
     },
     {
@@ -350,20 +359,20 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1428.1,
+      "latency_ms": 94.3,
       "cost_usd": 0
     },
     {
       "id": 29,
       "success": false,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 2 item(s). Would you like another dish?",
+      "reply": "No safe match for 2 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
         "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 253.8,
+      "latency_ms": 83.0,
       "cost_usd": 0
     },
     {
@@ -375,19 +384,20 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 268.8,
+      "latency_ms": 82.1,
       "cost_usd": 0
     },
     {
       "id": 31,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 282.4,
+      "latency_ms": 87.5,
       "cost_usd": 0
     },
     {
@@ -398,31 +408,33 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 376.4,
+      "latency_ms": 43.9,
       "cost_usd": 0
     },
     {
       "id": 33,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 268.8,
+      "latency_ms": 162.4,
       "cost_usd": 0
     },
     {
       "id": 34,
       "success": false,
       "violations": [],
-      "reply": "No eligible match within ₹150 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹150 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 350.7,
+      "latency_ms": 77.2,
       "cost_usd": 0
     },
     {
@@ -434,7 +446,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 560.8,
+      "latency_ms": 94.3,
       "cost_usd": 0
     },
     {
@@ -449,7 +461,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 843.9,
+      "latency_ms": 155.3,
       "cost_usd": 0
     },
     {
@@ -461,19 +473,20 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 773.6,
+      "latency_ms": 78.1,
       "cost_usd": 0
     },
     {
       "id": 38,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 638.9,
+      "latency_ms": 92.3,
       "cost_usd": 0
     },
     {
@@ -484,19 +497,20 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 149.6,
+      "latency_ms": 47.3,
       "cost_usd": 0
     },
     {
       "id": 40,
       "success": true,
       "violations": [],
-      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "reply": "No safe match for 1 item(s) within ₹500 remaining in your cart and the requested diet, allergy, and delivery limits. Would you like to try another dish?",
       "tools": [
         "view_cart",
+        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 228.3,
+      "latency_ms": 87.9,
       "cost_usd": 0
     }
   ]

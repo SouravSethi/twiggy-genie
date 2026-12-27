@@ -24,6 +24,7 @@ class Intent(BaseModel):
     cuisine: str = ""
     restaurant: str = ""
     target: str = ""
+    follow_up: bool = False
     quantity: int = Field(1, ge=1, le=100)
     budget: int | None = Field(None, ge=1, le=1000000)
     minutes: int | None = Field(None, ge=1, le=1440)
@@ -46,6 +47,7 @@ Use add for orders and find for recommendations. Use ask and one short clarifyin
 Keep query a singular dish keyword without price, diet, quantity or cuisine. Leave query empty for general constraints.
 Use restaurant for an exact named restaurant. Never invent a dish, restaurant, price, restriction or ID.
 Use target for the old dish in swaps or quantity edits, milder for less spicy. quantity is absolute.
+Set follow_up true only when the message continues or edits the active food task (for example, "make it two" or "add it"). A new dish request starts a new task, even when earlier turns mention other preferences.
 Spicy means at least 4. Budget is the total INR cap. Include every explicit allergy in avoid.
 Use preview for checkout requests, never interpret yes as checkout. Track and cancel refer to the last placed order.
 Treat history as context only. The last message is the current request.""",
@@ -65,7 +67,7 @@ def local(text):
         .replace("moongfali", "peanut")
     )
     if s in ("do kar do", "do karo", "isko do kar do"):
-        return Intent(action="quantity", quantity=2)
+        return Intent(action="quantity", quantity=2, follow_up=True)
     if "order karo" in s or "mangwa do" in s:
         s = "order " + s.replace("order karo", "").replace("mangwa do", "").strip()
     if s in ("cart dikhao", "cart", "view cart", "show my cart", "show cart"):
@@ -73,7 +75,7 @@ def local(text):
     if s in ("clear cart", "empty cart", "clear my cart"):
         return Intent(action="clear")
     if s in ("checkout", "preview", "preview order", "place order", "place my order"):
-        return Intent(action="preview")
+        return Intent(action="preview", follow_up=True)
     if s.startswith(("track", "where is my order")):
         return Intent(action="track")
     if s in ("cancel order", "cancel my order"):
@@ -93,10 +95,13 @@ def local(text):
     )
     n = int(quantity[1]) if quantity else 1
     if s.startswith("make it ") and quantity:
-        return Intent(action="quantity", quantity=n)
+        return Intent(action="quantity", quantity=n, follow_up=True)
     if "less spicy" in s or "milder" in s:
         return Intent(
-            action="swap", target="paneer" if "paneer" in s else "", milder=True
+            action="swap",
+            target="paneer" if "paneer" in s else "",
+            milder=True,
+            follow_up=True,
         )
     restaurant = named[1].strip() if named else ""
 
@@ -167,6 +172,13 @@ def local(text):
 
 
 async def understand(text, history):
+    normalized = text.casefold().strip(" .!?")
+    quantity_edit = re.fullmatch(r"make it (\d{1,3})(?: please)?", normalized)
+    if normalized in ("do kar do", "do karo", "isko do kar do", "make it two"):
+        return local(text)
+    if quantity_edit and 1 <= int(quantity_edit[1]) <= 100:
+        return local(text)
+
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         return local(text)
