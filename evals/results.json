@@ -1,0 +1,503 @@
+{
+  "summary": {
+    "mode": "offline",
+    "cases": 40,
+    "passed": 35,
+    "violations": 0,
+    "mean_calls": 2.27,
+    "mean_ms": 2258.9,
+    "llm_usd": 0
+  },
+  "results": [
+    {
+      "id": 1,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min. Place this order? Reply yes or no.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "latency_ms": 762.1,
+      "cost_usd": 0
+    },
+    {
+      "id": 2,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Sprouts Chaat (Special) · ₹483 · 27 min. Place this order? Reply yes or no.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "latency_ms": 596.2,
+      "cost_usd": 0
+    },
+    {
+      "id": 3,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 451.2,
+      "cost_usd": 0
+    },
+    {
+      "id": 4,
+      "success": true,
+      "violations": [],
+      "reply": "Which dish or cuisine would you like?",
+      "tools": [],
+      "latency_ms": 148.5,
+      "cost_usd": 0
+    },
+    {
+      "id": 5,
+      "success": false,
+      "violations": [],
+      "reply": "No eligible match within ₹400 for 10 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 870.4,
+      "cost_usd": 0
+    },
+    {
+      "id": 6,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 4856.6,
+      "cost_usd": 0
+    },
+    {
+      "id": 7,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Dabeli (Large) from Urban Junction 109 · ₹92 · 18 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 4179.3,
+      "cost_usd": 0
+    },
+    {
+      "id": 8,
+      "success": true,
+      "violations": [],
+      "reply": "2 × Hyderabadi Chicken Biryani · ₹462 · 36 min. Place this order? Reply yes or no.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "latency_ms": 15877.3,
+      "cost_usd": 0
+    },
+    {
+      "id": 9,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Millet Khichdi (Special) from Tadka Co 57 · ₹270 · 27 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 9686.3,
+      "cost_usd": 0
+    },
+    {
+      "id": 10,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 1125.0,
+      "cost_usd": 0
+    },
+    {
+      "id": 11,
+      "success": true,
+      "violations": [],
+      "reply": "Which dish should I change?",
+      "tools": [
+        "view_cart"
+      ],
+      "latency_ms": 435.9,
+      "cost_usd": 0
+    },
+    {
+      "id": 12,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 526.8,
+      "cost_usd": 0
+    },
+    {
+      "id": 13,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Gulab Jamun (Regular) from Dosa Junction 7 · ₹148 · 22 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 590.8,
+      "cost_usd": 0
+    },
+    {
+      "id": 14,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Veg Dum Biryani (Combo) from Masala Cafe 68 · ₹184 · 39 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 666.0,
+      "cost_usd": 0
+    },
+    {
+      "id": 15,
+      "success": false,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 2 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 1310.9,
+      "cost_usd": 0
+    },
+    {
+      "id": 16,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Millet Khichdi from Spice House 94 · ₹322 · 37 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 371.4,
+      "cost_usd": 0
+    },
+    {
+      "id": 17,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 872.2,
+      "cost_usd": 0
+    },
+    {
+      "id": 18,
+      "success": true,
+      "violations": [],
+      "reply": "Which dish should I change?",
+      "tools": [
+        "view_cart"
+      ],
+      "latency_ms": 517.7,
+      "cost_usd": 0
+    },
+    {
+      "id": 19,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 519.8,
+      "cost_usd": 0
+    },
+    {
+      "id": 20,
+      "success": false,
+      "violations": [],
+      "reply": "No eligible match within ₹150 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 684.1,
+      "cost_usd": 0
+    },
+    {
+      "id": 21,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Pani Puri from Dragon Kitchen 69 · ₹143 · 19 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 474.0,
+      "cost_usd": 0
+    },
+    {
+      "id": 22,
+      "success": true,
+      "violations": [],
+      "reply": "2 × Hyderabadi Chicken Biryani (Combo) · ₹456 · 46 min. Place this order? Reply yes or no.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "latency_ms": 933.3,
+      "cost_usd": 0
+    },
+    {
+      "id": 23,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Idli Sambar (Regular) from Tadka Junction 29 · ₹286 · 21 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 392.4,
+      "cost_usd": 0
+    },
+    {
+      "id": 24,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 5115.1,
+      "cost_usd": 0
+    },
+    {
+      "id": 25,
+      "success": true,
+      "violations": [],
+      "reply": "Which dish should I change?",
+      "tools": [
+        "view_cart"
+      ],
+      "latency_ms": 10639.0,
+      "cost_usd": 0
+    },
+    {
+      "id": 26,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 18074.2,
+      "cost_usd": 0
+    },
+    {
+      "id": 27,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Gulab Jamun (Large) from Sweet Co 111 · ₹126 · 35 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 3257.2,
+      "cost_usd": 0
+    },
+    {
+      "id": 28,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Veg Dum Biryani (Combo) from Masala Point 100 · ₹286 · 23 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 1428.1,
+      "cost_usd": 0
+    },
+    {
+      "id": 29,
+      "success": false,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 2 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latency_ms": 253.8,
+      "cost_usd": 0
+    },
+    {
+      "id": 30,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Sprouts Chaat (Large) from Green Express 30 · ₹338 · 30 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 268.8,
+      "cost_usd": 0
+    },
+    {
+      "id": 31,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 282.4,
+      "cost_usd": 0
+    },
+    {
+      "id": 32,
+      "success": true,
+      "violations": [],
+      "reply": "Which dish should I change?",
+      "tools": [
+        "view_cart"
+      ],
+      "latency_ms": 376.4,
+      "cost_usd": 0
+    },
+    {
+      "id": 33,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 268.8,
+      "cost_usd": 0
+    },
+    {
+      "id": 34,
+      "success": false,
+      "violations": [],
+      "reply": "No eligible match within ₹150 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 350.7,
+      "cost_usd": 0
+    },
+    {
+      "id": 35,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Vada Pav from Dosa Darbar 101 · ₹92 · 51 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 560.8,
+      "cost_usd": 0
+    },
+    {
+      "id": 36,
+      "success": true,
+      "violations": [],
+      "reply": "2 × Hyderabadi Chicken Biryani (Combo) · ₹456 · 48 min. Place this order? Reply yes or no.",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "place_order"
+      ],
+      "latency_ms": 843.9,
+      "cost_usd": 0
+    },
+    {
+      "id": 37,
+      "success": true,
+      "violations": [],
+      "reply": "1 × Rasmalai (Large) from Biryani Express 31 · ₹124 · 33 min. Say “add it” to add this choice.",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 773.6,
+      "cost_usd": 0
+    },
+    {
+      "id": 38,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 638.9,
+      "cost_usd": 0
+    },
+    {
+      "id": 39,
+      "success": true,
+      "violations": [],
+      "reply": "Which dish should I change?",
+      "tools": [
+        "view_cart"
+      ],
+      "latency_ms": 149.6,
+      "cost_usd": 0
+    },
+    {
+      "id": 40,
+      "success": true,
+      "violations": [],
+      "reply": "No eligible match within ₹500 for 1 item(s). Would you like another dish?",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "latency_ms": 228.3,
+      "cost_usd": 0
+    }
+  ]
+}

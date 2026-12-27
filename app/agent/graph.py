@@ -1,0 +1,286 @@
+"""One persistent LangGraph thread per authenticated account."""
+
+from typing import TypedDict
+from langgraph.graph import StateGraph, START, END
+from langgraph.types import interrupt
+from .intent import Intent, understand
+
+
+class State(TypedDict, total=False):
+    text: str
+    history: list
+    plan: dict
+    cart: dict
+    pending: dict
+    last_order: str
+    reply: str
+    route: str
+    limits: dict
+    suggestion: dict
+
+
+def answer(reply, **fields):
+    return dict(reply=reply, route="finish", pending={}, **fields)
+
+
+def describe(cart):
+    return (
+        ", ".join(f"{d['quantity']} × {d['name']}" for d in cart["items"])
+        + f" · ₹{cart['total']} · {cart['eta_minutes']} min"
+    )
+
+
+def build(saver, call, budget):
+    async def interpret(s):
+        msg = s["text"].strip()
+        if msg.casefold().strip(".!") in ("yes", "confirm", "haan", "ha"):
+            return answer("There is no pending approval. Ask for a cart preview first.")
+        if msg.casefold() in ("add it", "order it", "add that", "order that") and s.get(
+            "suggestion"
+        ):
+            plan = Intent(action="add", quantity=s["suggestion"]["quantity"])
+            return dict(plan=plan.model_dump(), route="act")
+        if msg.casefold().strip(" .!?") in ("my usual", "order my usual", "mera usual"):
+            favourite = await call("favourite_dish")
+            if not favourite.get("dish_id"):
+                return answer(
+                    "I don't have an eligible delivered favourite yet. What would you like?"
+                )
+            return dict(
+                plan=Intent(
+                    action="add" if msg.lower().startswith("order") else "find"
+                ).model_dump(),
+                route="act",
+                suggestion=dict(dish_id=favourite["dish_id"], quantity=1),
+            )
+        plan = await understand(msg, s.get("history", []))
+        if plan.action == "ask":
+            return answer(plan.question)
+        if plan.action == "cancel" and msg.casefold().strip(" .!") not in (
+            "cancel my order",
+            "cancel order",
+            "cancel the order",
+        ):
+            return answer(
+                "Do you want to cancel the last order? Type “cancel my order” to proceed."
+            )
+        return dict(plan=plan.model_dump(), route="act")
+
+    async def act(s):
+        p = Intent(**s["plan"])
+        action = p.action
+        if action in ("track", "cancel"):
+            if not s.get("last_order"):
+                return answer("There is no recent Genie order to " + action + ".")
+            order = await call(action + "_order", order_id=s["last_order"])
+            return answer(f"Order {order['order_id']} · {order['status']}")
+        if action == "clear":
+            return answer(
+                "Cart cleared.", cart=await call("clear_cart"), limits={}, suggestion={}
+            )
+        cart = await call("view_cart")
+        lines = cart["items"]
+        if action == "view":
+            return answer(describe(cart) if lines else "The cart is empty.", cart=cart)
+        limits = dict(s.get("limits") or {})
+        cap = min(budget, limits.get("budget", budget), p.budget or budget)
+        eta = min(limits.get("minutes", 1440), p.minutes or 1440)
+        avoid = sorted(set(limits.get("avoid", [])) | set(p.avoid))
+        veg = p.vegetarian or limits.get("vegetarian", False)
+        jain = p.jain or limits.get("jain", False)
+        limits = dict(budget=cap, minutes=eta, avoid=avoid, vegetarian=veg, jain=jain)
+
+        def safe(d):
+            return (
+                not set(avoid).intersection(d["allergens"])
+                and (not (veg or jain) or d["veg_type"] == "veg")
+                and (not jain or d["jain_friendly"])
+                and d["eta_minutes"] <= eta
+            )
+
+        old = None
+        if action in ("quantity", "swap"):
+            matches = [d for d in lines if p.target.casefold() in d["name"].casefold()]
+            if len(matches) != 1:
+                return answer("Which dish should I change?", cart=cart)
+            old = matches[0]
+        if any(not safe(d) for d in lines if d != old or action != "swap"):
+            return answer(
+                "An existing item conflicts with your request. Which item should I remove?",
+                cart=cart,
+            )
+        if action == "quantity":
+            total = cart["total"] - old["subtotal"] + p.quantity * old["price"]
+            if total > cap:
+                return answer(
+                    f"That would cost ₹{total}, above ₹{cap}. What quantity would you like?",
+                    cart=cart,
+                )
+            await call("update_cart", quantities={old["dish_id"]: p.quantity})
+        elif action in ("add", "find", "swap"):
+            n = old["quantity"] if old else p.quantity
+            remaining = cap - cart["total"] + (old["subtotal"] if old else 0)
+            unit = remaining // n
+            if unit < 1:
+                return answer(f"Your cart has reached the ₹{cap} limit.", cart=cart)
+            selected = (
+                s.get("suggestion")
+                if s["text"].casefold().strip(" .!?")
+                in (
+                    "add it",
+                    "order it",
+                    "add that",
+                    "order that",
+                    "my usual",
+                    "order my usual",
+                    "mera usual",
+                )
+                else None
+            )
+            results = await call(
+                "search_restaurants",
+                q=p.query,
+                cuisine=p.cuisine,
+                veg=veg or jain,
+                max_price=unit,
+                max_eta=eta,
+                min_spice=p.min_spice,
+                exclude=avoid,
+                limit=20,
+            )
+            options = []
+            for r in results["restaurants"]:
+                if (
+                    cart["restaurant_id"]
+                    and cart["restaurant_id"] != r["restaurant_id"]
+                ):
+                    continue
+                if p.restaurant and r["name"].casefold() != p.restaurant.casefold():
+                    continue
+                for d in r["dishes"]:
+                    if selected and selected["dish_id"] != d["dish_id"]:
+                        continue
+                    if old and (
+                        old["dish_id"] == d["dish_id"]
+                        or (p.milder and d["spice_level"] >= old["spice_level"])
+                    ):
+                        continue
+                    if safe(d):
+                        options.append((d, r))
+            if not options:
+                if n > 1 and action == "add" and p.query and not lines:
+                    candidates = await call(
+                        "search_restaurants",
+                        q=p.query,
+                        cuisine=p.cuisine,
+                        veg=veg or jain,
+                        max_eta=eta,
+                        min_spice=p.min_spice,
+                        exclude=avoid,
+                        limit=20,
+                    )
+                    prices = [
+                        d["price"] * n
+                        for r in candidates["restaurants"]
+                        if not p.restaurant
+                        or r["name"].casefold() == p.restaurant.casefold()
+                        for d in r["dishes"]
+                        if safe(d)
+                    ]
+                    if prices and min(prices) > cap:
+                        extra = (
+                            " Orders above ₹2,000 require a second approval."
+                            if min(prices) > 2000
+                            else ""
+                        )
+                        return answer(
+                            f"That costs at least ₹{min(prices)}, above ₹{cap}.{extra} Would you like fewer items?",
+                            cart=cart,
+                            limits=limits,
+                            suggestion={},
+                        )
+                return answer(
+                    f"No eligible match within ₹{remaining} for {n} item(s). Would you like another dish?",
+                    cart=cart,
+                    limits=limits,
+                    suggestion={},
+                )
+            d, r = max(options, key=lambda pair: (pair[0]["rating"], -pair[0]["price"]))
+            if action == "find":
+                return answer(
+                    f"{n} × {d['name']} from {r['name']} · ₹{n * d['price']} · {d['eta_minutes']} min. Say “add it” to add this choice.",
+                    suggestion=dict(dish_id=d["dish_id"], quantity=n),
+                    cart=cart,
+                    limits=limits,
+                )
+            if old:
+                await call(
+                    "update_cart", quantities={old["dish_id"]: 0, d["dish_id"]: n}
+                )
+            else:
+                await call("add_to_cart", dish_id=d["dish_id"], quantity=n)
+        elif not lines:
+            return answer("Your cart is empty. What would you like?", cart=cart)
+        preview = await call("preview_order")
+        key = preview.pop("confirmation_id")
+        if preview["total"] > cap or not all(safe(d) for d in preview["items"]):
+            return answer(
+                "This cart conflicts with your limits. Please review it.", cart=preview
+            )
+        return dict(
+            cart=preview,
+            limits=limits,
+            suggestion={},
+            pending={"confirmation_id": key},
+            reply=describe(preview) + ". Place this order? Reply yes or no.",
+            route="gate",
+        )
+
+    def gate(s):
+        # No side effects here. LangGraph replays this node on resume.
+        text = interrupt({"question": s["reply"]})
+        decision = text.casefold().strip(" .!")
+        if decision in ("yes", "haan", "ha"):
+            return dict(text=text, route="place")
+        if decision in ("no", "nope", "nahi", "cancel", "stop"):
+            return dict(
+                text=text, **answer("Order not placed. Your cart is unchanged.")
+            )
+        return dict(text=text, pending={}, route="interpret")
+
+    async def place(s):
+        result = await call("place_order", **s["pending"])
+        if result["status"] == "SECOND_CONFIRMATION_REQUIRED":
+            return dict(
+                route="gate",
+                pending=dict(
+                    **s["pending"],
+                    second_confirmation_id=result["second_confirmation_id"],
+                ),
+                reply=describe(s["cart"])
+                + ". This exceeds ₹2,000. Confirm again with yes?",
+            )
+        return answer(
+            f"Order {result['order_id']} placed for ₹{result['total']}.",
+            last_order=result["order_id"],
+            cart={},
+            limits={},
+            suggestion={},
+        )
+
+    def finish(s):
+        return dict(history=(s.get("history", []) + [[s["text"], s["reply"]]])[-4:])
+
+    graph = StateGraph(State)
+    for node in [interpret, act, gate, place, finish]:
+        graph.add_node(node.__name__, node)
+    graph.add_edge(START, "interpret")
+    for name, targets in [
+        ("interpret", ["act", "finish"]),
+        ("act", ["gate", "finish"]),
+        ("gate", ["place", "finish", "interpret"]),
+        ("place", ["gate", "finish"]),
+    ]:
+        graph.add_conditional_edges(name, lambda state: state["route"], targets)
+    graph.add_edge("finish", END)
+    return graph.compile(checkpointer=saver)
