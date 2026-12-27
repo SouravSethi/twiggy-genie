@@ -1,5 +1,6 @@
 """One persistent LangGraph thread per authenticated account."""
 
+import re
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt
@@ -18,6 +19,7 @@ class State(TypedDict, total=False):
     limits: dict
     suggestion: dict
     accept_offer: bool
+    selected_id: str
 
 
 def answer(reply, **fields):
@@ -35,26 +37,33 @@ def describe(cart):
 def build(saver, call, budget):
     async def interpret(s):
         msg = s["text"].strip()
+        command = msg.casefold().strip(" .!?")
+        choice = s.get("suggestion") or {}
+        approved_offer = s.get("accept_offer") and command in ("yes", "haan", "ha")
+        double_add = re.fullmatch(
+            r"(?:please )?(?:(?:make (?:it|that) (?:twice|two|2|double)|double it),? (?:and |then )?add (?:it|them|that)|add (?:it|that) twice)(?: to (?:my |the )?cart)?",
+            command,
+        )
         if (
-            s.get("accept_offer")
-            and s.get("suggestion")
-            and msg.casefold().strip(" .!") in ("yes", "haan", "ha")
+            approved_offer
+            or double_add
+            or command in ("add it", "order it", "add that", "order that")
         ):
-            plan = Intent(
-                action="add", quantity=s["suggestion"]["quantity"], follow_up=True
-            )
-            return dict(plan=plan.model_dump(), route="act", accept_offer=False)
-        if msg.casefold().strip(".!") in ("yes", "confirm", "haan", "ha"):
-            return answer("There is no pending approval. Ask for a cart preview first.")
-        if msg.casefold() in ("add it", "order it", "add that", "order that") and s.get(
-            "suggestion"
-        ):
+            if not choice:
+                return answer("Which dish should I add?")
             plan = Intent(
                 action="add",
-                quantity=s["suggestion"]["quantity"],
+                quantity=2 if double_add else choice["quantity"],
                 follow_up=True,
             )
-            return dict(plan=plan.model_dump(), route="act")
+            return dict(
+                plan=plan.model_dump(),
+                route="act",
+                accept_offer=False,
+                selected_id=choice["dish_id"],
+            )
+        if command in ("yes", "confirm", "haan", "ha"):
+            return answer("There is no pending approval. Ask for a cart preview first.")
         if msg.casefold().strip(" .!?") in ("my usual", "order my usual", "mera usual"):
             favourite = await call("favourite_dish")
             if not favourite.get("dish_id"):
@@ -66,6 +75,7 @@ def build(saver, call, budget):
                     action="add" if msg.lower().startswith("order") else "find"
                 ).model_dump(),
                 route="act",
+                selected_id=favourite["dish_id"],
                 suggestion=dict(dish_id=favourite["dish_id"], quantity=1),
             )
         plan = await understand(msg, s.get("history", []))
@@ -81,7 +91,17 @@ def build(saver, call, budget):
             return answer(
                 "Do you want to cancel the last order? Type “cancel my order” to proceed."
             )
-        return dict(plan=plan.model_dump(), route="act")
+        selected_id = ""
+        if (
+            plan.action == "add"
+            and plan.follow_up
+            and not plan.query
+            and not plan.cuisine
+        ):
+            if not choice:
+                return answer("Which dish should I add?")
+            selected_id = choice["dish_id"]
+        return dict(plan=plan.model_dump(), route="act", selected_id=selected_id)
 
     async def act(s):
         p = Intent(**s["plan"])
@@ -167,29 +187,13 @@ def build(saver, call, budget):
                     "Remove an item or choose a higher allowed budget before adding more.",
                     cart=cart,
                 )
-            selected = (
-                s.get("suggestion")
-                if s["text"].casefold().strip(" .!?")
-                in (
-                    "yes",
-                    "haan",
-                    "ha",
-                    "add it",
-                    "order it",
-                    "add that",
-                    "order that",
-                    "my usual",
-                    "order my usual",
-                    "mera usual",
-                )
-                else None
-            )
+            selected_id = s.get("selected_id")
             results = await call(
                 "search_restaurants",
                 q=p.query,
                 cuisine=p.cuisine,
                 veg=veg or jain,
-                max_price=unit,
+                max_price=1000000 if selected_id else unit,
                 max_eta=eta,
                 min_spice=p.min_spice,
                 exclude=avoid,
@@ -211,7 +215,7 @@ def build(saver, call, budget):
                 if p.restaurant and r["name"].casefold() != p.restaurant.casefold():
                     continue
                 for d in r["dishes"]:
-                    if selected and selected["dish_id"] != d["dish_id"]:
+                    if selected_id and selected_id != d["dish_id"]:
                         continue
                     if old and (
                         old["dish_id"] == d["dish_id"]
@@ -220,6 +224,22 @@ def build(saver, call, budget):
                         continue
                     if eligible(d):
                         options.append((d, r))
+            if selected_id:
+                # Never substitute another dish when the chosen ID is unavailable.
+                if not options:
+                    return answer(
+                        "That choice is no longer eligible. Would you like another dish?",
+                        cart=cart,
+                        suggestion={},
+                    )
+                dish = options[0][0]
+                total = cart["total"] + n * dish["price"]
+                if total > cap:
+                    return answer(
+                        f"{n} × {dish['name']} would bring your cart to ₹{total}, above ₹{cap}. What quantity would you like?",
+                        cart=cart,
+                        limits=limits,
+                    )
             if not options:
                 requested = []
                 if p.query:

@@ -396,6 +396,27 @@ async def mcp_scenario():
                 added["cart"]["items"][0]["dish_id"] == choice["suggestion"]["dish_id"]
             )
 
+            limited = await account(500)
+            typo = await ask(limited, "Find panner butter masla")
+            assert "Paneer Butter Masala" in typo["reply"], typo
+            await ask(limited, "Find Mysore Masala Dosa under ₹800.")
+            blocked = await ask(limited, "make it twice and add it")
+            assert "₹544" in blocked["reply"] and "₹500" in blocked["reply"], blocked
+            assert (
+                not blocked["cart"]["items"] and "add_to_cart" not in blocked["tools"]
+            )
+
+            roomy = await account(800)
+            pick = await ask(roomy, "Find Mysore Masala Dosa under ₹800.")
+            double = await ask(roomy, "make it twice and add it")
+            assert (
+                double["cart"]["items"][0]["dish_id"] == pick["suggestion"]["dish_id"]
+            )
+            assert double["cart"]["items"][0]["quantity"] == 2
+            assert (
+                double["awaiting_confirmation"] and "place_order" not in double["tools"]
+            )
+
             auto_user = await account(500)
             auto_confirm = await ask(
                 auto_user,
@@ -530,6 +551,8 @@ def test_simple_quantity_edit_with_gemini_configured(monkeypatch):
     import asyncio
     from app.agent.intent import understand
 
+    typo = asyncio.run(understand("Find panner butter masla", []))
+    assert typo.query == "paneer butter masala" and typo.action == "find"
     plan = asyncio.run(understand("Make it two", []))
     assert plan.action == "quantity" and plan.quantity == 2 and plan.follow_up
 

@@ -66,6 +66,13 @@ COUNT_WORDS = {
 COUNT_PATTERN = re.compile(r"\b(" + "|".join(COUNT_WORDS) + r")\b")
 
 
+def correct_spelling(s):
+    s = re.sub(r"\bpanner\b", "paneer", s)
+    s = re.sub(r"\bmysire\b", "mysore", s)
+    s = re.sub(r"\bmasla(s?)\b", r"masala\1", s)
+    return s
+
+
 def local(text):
     s = text.casefold().strip(" .!?")
     s = re.sub(r"(\d+)\s*(?:rupaye|rs|rupees|₹)?\s*ke (?:andar|neeche)", r"under \1", s)
@@ -97,9 +104,7 @@ def local(text):
     named = re.search(r"\bfrom ([^,]+)", s)
     if named:
         s = s[: named.start()].strip()
-    s = re.sub(r"\bpanner\b", "paneer", s)
-    s = re.sub(r"\bmysire\b", "mysore", s)
-    s = re.sub(r"\bmasla(s?)\b", r"masala\1", s)
+    s = correct_spelling(s)
     normalized = COUNT_PATTERN.sub(lambda m: COUNT_WORDS[m[0]], s)
     quantity = re.search(
         r"\b(?:order |add |make it |for )?(\d+)\b(?!\s*(?:min|minutes|rupees|rs))",
@@ -193,6 +198,12 @@ def local(text):
 
 async def understand(text, history):
     normalized = text.casefold().strip(" .!?")
+    corrected = correct_spelling(normalized)
+    if re.fullmatch(
+        r"(?:find|show|recommend) (?:paneer butter masala|(?:mysore )?masala dosa)",
+        corrected,
+    ):
+        return local(corrected)
     quantity_edit = re.fullmatch(r"make it (\d{1,3})(?: please)?", normalized)
     if normalized in ("do kar do", "do karo", "isko do kar do", "make it two"):
         return local(text)
@@ -218,6 +229,7 @@ async def understand(text, history):
     # Preserve unambiguous explicit counts and caps even when the model
     # returns defaults. Never promote a recommendation to a cart action.
     if result.action in ("add", "find"):
+        result.query = correct_spelling(result.query.casefold().strip())
         counted = COUNT_PATTERN.sub(lambda m: COUNT_WORDS[m[0]], normalized)
         counts = re.findall(
             r"\b(?:add|order|get me)\s+(\d+)\b(?!\s*(?:min|rs|rupees|₹))", counted
