@@ -15,6 +15,26 @@ Restaurants have many dishes through dishes.restaurant_id. Catalogue IDs are pre
 
 SQLite makes local checks possible without a database service. A PostgreSQL smoke test verified a sequential order flow. The concurrency regression suite currently uses SQLite. Genie and external MCP clients share commerce policies. LangGraph pauses for checkout approval and the database enforces single-use confirmations.
 
+## Production topology
+
+Railway serves the compiled React assets, FastAPI routes and Streamable HTTP endpoint from one application service. The service uses PostgreSQL for commerce and LangGraph checkpoints. Local SQLite is selected by the local launcher. Keep one application worker until chat turns can be serialized across processes.
+
+```mermaid
+flowchart TD
+    Web[React chat] -->|POST /api/chat/stream| Graph[LangGraph]
+    Graph -->|Structured intent| Gemini[Gemini via LangChain]
+    Graph -->|In-process SDK client| MCP[FastMCP]
+    External[External MCP client] -->|HTTPS /mcp with bearer| MCP
+    MCP --> Commerce[Commerce policies]
+    Web -->|Menu and cart REST| Commerce
+    Commerce --> DB[(PostgreSQL)]
+    Graph -->|Checkpoints| DB
+```
+
+A recommendation stores the selected dish ID. A follow-up such as “make it twice and add it” rechecks the same ID against the catalogue, remaining budget and dietary limits. An unavailable choice triggers a question. The graph cannot silently use a cheaper dish for that follow-up.
+
+Genie waits for an explicit reply at the checkout interrupt. An external client must present the preview and collect consent itself. The commerce service verifies a user-bound, single-use confirmation against a cart snapshot with a five-minute expiry. It requires another challenge above ₹2,000. A confirmation ID proves a valid preview exists, but cannot prove that an external client displayed it to a human.
+
 ## Commerce
 FastAPI resolves the bearer principal and passes that user and database session into app/commerce.py. Search returns allowlisted fields only. Descriptions are excluded. Restaurant availability uses the dataset is_open flag. ETA uses the slowest dish prep time plus rounded-up Haversine travel at 25 km/h. Both coordinates are optional together. Text addresses are stored without geocoding. Missing coordinates use a fixed city centre.
 

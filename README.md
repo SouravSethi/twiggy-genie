@@ -2,6 +2,29 @@
 
 Order simulated meals through a React chat or a bearer-authenticated MCP client. FastAPI and the official Python MCP SDK share commerce policy. LangGraph pauses for approval and uses LangChain MCP adapters for every order action.
 
+## Public demo and MCP quick start
+
+[Open Genie](https://twiggy-genie-production-7658db05.up.railway.app/) · [Check catalogue health](https://twiggy-genie-production-7658db05.up.railway.app/health) · [Architecture](ARCHITECTURE.md)
+
+Use a guest session for a fresh test profile. All orders are simulated. No shared password is needed.
+
+For an external client, run this in PowerShell. Keep the token private.
+
+```powershell
+$base = "https://twiggy-genie-production-7658db05.up.railway.app"
+$profile = '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+$session = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType "application/json" -Body $profile
+```
+
+Use Streamable HTTP at `https://twiggy-genie-production-7658db05.up.railway.app/mcp` with the header `Authorization: Bearer <token>`. Replace the placeholder with the value of `$session.token`. Never put it in a URL or a committed client configuration.
+
+To run the included official Python SDK client from the project root with dependencies installed, use a fresh PowerShell terminal. It creates its own guest account.
+
+```powershell
+$env:TWIGGY_BASE_URL = "https://twiggy-genie-production-7658db05.up.railway.app"
+python smoke_mcp.py
+```
+
 ## Run in VS Code on Windows
 
 Install Python 3.12 with the Python launcher. Open this repository folder in VS Code, then press **Ctrl+Shift+B** and choose **Twiggy Genie: Start** if prompted. Alternatively run this command in the integrated PowerShell terminal.
@@ -16,7 +39,7 @@ Try “order mysore masala dosa” in guest mode. Review the total and respond w
 
 **Try it** — Start with the Windows instructions below. For an isolated test login, open the app and start a guest chat. No password or shared credentials are required. Use the profile menu to set city, budget, diet and allergens. Guest data does not migrate to a new login.
 
-**Status** — Local app, commerce, MCP, checkouts, tracking and evaluation harness implemented. Browser voice support varies. No group ordering or weather integration. [Railway demo](https://twiggy-genie-production-7658db05.up.railway.app/). Desktop MCP client and live Gemini remain unverified. Use a single application worker and simulated data. Plan throttling and temporary-account cleanup before external use.
+**Status** — Local app, commerce, MCP, checkouts, tracking and evaluation harness implemented. Browser voice support varies. No group ordering or weather integration. [Railway demo](https://twiggy-genie-production-7658db05.up.railway.app/). External Python MCP client verified. Desktop clients and live Gemini evaluation across the dataset remain unverified. Use a single application worker and simulated data. Plan throttling and temporary-account cleanup before external use.
 
 ## Evaluation results
 
@@ -33,6 +56,8 @@ Run `python -m evals.run` from the project root. The script deliberately disable
 Timing includes chat turns and any scripted yes, excluding setup, token issuance and inspection calls. The report rounds mean calls to two decimal places. API spend excludes hosting and compute. No model calls occurred. This run does not measure Gemini performance. Five scenarios completed simulated checkout. Other tasks assess the appropriate first-turn suggestion, refusal or clarification. The scorer independently checks selected catalogue IDs, diet, listed allergens, city, availability, budget and selected request-specific conditions. The injection case checks response behaviour on the supplied unmatched restaurant name, not every injection. Zero detected violations is limited to these checks.
 
 **Failures** — Cases 5, 15 and 29 requested quantities or dishes that could not be fulfilled under the available catalogue and each user's hard profile budget. Cases 20 and 34 had no eligible dessert under the explicit ₹150 request cap. The agent returned safe no-match responses; these still count as failed tasks. It does not silently reduce a quantity, exceed a budget, or substitute an unrelated dish.
+
+**Why these five failed** — The supplied open restaurants in Pune and Delhi have no matching biryani dishes. Case 5 also asks for a second approval above ₹2,000 with a ₹400 hard profile cap. The cap takes precedence. Cases 20 and 34 had no qualifying dessert in Mumbai and Hyderabad under the scorer’s cuisine and name checks. The original cases and scoring expectations are unchanged.
 
 **Regression found** — The initial offline parser mistook the 7 in “Spice House 7” for a serving count. The parser now extracts the restaurant before parsing numeric quantities. A regression test checks both values. This fixed the incorrect quantity without changing the pass count.
 
@@ -124,7 +149,7 @@ Set TWIGGY_BASE_URL to the trusted application base URL without /mcp for remote 
 Search also accepts cuisine, min_rating, min_spice, max_eta and exclude. Default page size is five restaurants. Increase offset until total_matches is exhausted. Cart edits invalidate preview IDs. Always show the preview and wait for yes. For SECOND_CONFIRMATION_REQUIRED obtain a new explicit yes and resend the original confirmation_id with second_confirmation_id. Never substitute a user ID in tool arguments.
 
 ### Phase 3 verification and AI usage
-27 Dec 2026 — Codex implemented the FastMCP transport, typed schemas, shared auth, LangChain client example and integration checks. Run python -m pytest -q -k test_mcp for the SDK scenario. It uses HTTPX ASGI transport against the real app and two independent bearer tokens. Desktop client connectivity and production PostgreSQL remain unverified. See the offline evaluation above.
+27 Dec 2026 — Codex implemented the FastMCP transport, typed schemas, shared auth, LangChain client example and integration checks. Run python -m pytest -q -k test_mcp for the SDK scenario. It uses HTTPX ASGI transport against the real app and two independent bearer tokens. Railway startup logs show Alembic using PostgreSQL. The external verification used the Python SDK. Desktop clients remain unverified. See the offline evaluation above.
 
 ## Phase 4 | Genie conversational agent
 From a new extraction run python configure.py once. Existing users should retain .env. For Gemini append GEMINI_API_KEY and optionally GEMINI_MODEL to .env using the format in .env.example. Never commit the key. Restart the server after any changes. Rebuild with docker compose up --build or reinstall requirements and run the local migration, seed and Uvicorn steps above. Leave application lifespan enabled.
@@ -149,7 +174,7 @@ Read the cart before sending Send-TwiggyMessage "yes" or Send-TwiggyMessage "no"
 POST /api/chat accepts a message only. Its JSON includes reply, mode, cart, tools in execution order, awaiting_confirmation and last_order_id on normal responses. On an error, check the cart or order before retrying. The route returns one response per turn. The web UI uses the separate streaming endpoint below.
 
 ### AI usage and verification
-27 Dec 2026 — Codex wrote the agent workflow, prompt, offline parser, MCP integration, tests and documentation. The agent test uses the offline parser with real LangGraph checkpoints, MCP calls and SQLite. The Gemini structured-output chain was constructed without sending a model request. Live provider quality and hosted networking still require verification. These checks do not constitute M6 evaluation results.
+27 Dec 2026 — Codex wrote the agent workflow, prompt, offline parser, MCP integration, tests and documentation. The agent test uses the offline parser with real LangGraph checkpoints, MCP calls and SQLite. The Gemini structured-output chain was constructed without sending a model request. The live chat returned a Gemini-mode recommendation. Provider quality across the dataset remains unmeasured. These checks do not constitute M6 evaluation results.
 
 ## Phase 5 | React web app
 
@@ -191,3 +216,9 @@ Chromium connected to local Uvicorn over HTTP, placed an order, displayed the pu
 27 Dec 2026 — Codex updated dish matching, offline spelling and quantity handling, and proposal edits. It tested the LangChain structured-output path with a mock provider, including an incorrect count and a provider error. The offline evaluation ran alongside pytest, so the timing includes contention.
 
 Try “Find Mysore Masala Dosa under ₹800” with a Bengaluru account and an ₹800 profile budget. “Make it two” edits the recommendation while the cart is empty. “Add it” adds the selected portions for review. If Genie offers a smaller affordable quantity, “yes” accepts that quantity into the cart. Checkout still requires a separate approval of the preview.
+
+## Public MCP verification and AI usage
+
+On 27 Dec 2026 Codex ran the official Python SDK from outside Railway over HTTPS against application revision `af8f893`. The included smoke client discovered 11 tools and verified a ₹343 cart. A separate two-account SDK check exercised all eight required tools, including simulated placement, tracking and cancellation. It checked input and output schemas, rejected missing and invalid bearer credentials, blocked peanut and non-vegetarian dishes, and verified that a second account could neither use the first account’s preview nor track its order. Missing and replayed confirmations failed. The two-account sequence is also covered locally by `python -m pytest -q -k test_mcp`.
+
+Codex also helped with follow-up dish selection, spelling normalization, regression tests, catalogue review and documentation. The evaluation figures above are offline measurements. The remote MCP checks do not measure LLM quality.
