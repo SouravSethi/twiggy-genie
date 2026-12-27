@@ -16,7 +16,7 @@ Try “order mysore masala dosa” in guest mode. Review the total and respond w
 
 **Try it** — Start with the Windows instructions below. For an isolated test login, open the app and start a guest chat. No password or shared credentials are required. Use the profile menu to set city, budget, diet and allergens. Guest data does not migrate to a new login.
 
-**Status** — Local app, commerce, MCP, checkouts, tracking and evaluation harness implemented. Browser voice support varies. No group ordering or weather integration. Public deployment, a desktop MCP client and live Gemini remain unverified. Use a single application worker and simulated data. Plan throttling and temporary-account cleanup before external use.
+**Status** — Local app, commerce, MCP, checkouts, tracking and evaluation harness implemented. Browser voice support varies. No group ordering or weather integration. [Railway demo](https://twiggy-genie-production-7658db05.up.railway.app/). Desktop MCP client and live Gemini remain unverified. Use a single application worker and simulated data. Plan throttling and temporary-account cleanup before external use.
 
 ## Evaluation results
 
@@ -27,7 +27,7 @@ Run `python -m evals.run` from the project root. The script deliberately disable
 | Task success | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
 | Mean MCP calls per scenario | 2.62 |
-| Mean chat latency per scenario | 95.8 ms |
+| Mean chat latency per scenario | 780.6 ms |
 | LLM API spend | US$0 |
 
 Timing includes chat turns and any scripted yes, excluding setup, token issuance and inspection calls. The report rounds mean calls to two decimal places. API spend excludes hosting and compute. No model calls occurred. This run does not measure Gemini performance. Five scenarios completed simulated checkout. Other tasks assess the appropriate first-turn suggestion, refusal or clarification. The scorer independently checks selected catalogue IDs, diet, listed allergens, city, availability, budget and selected request-specific conditions. The injection case checks response behaviour on the supplied unmatched restaurant name, not every injection. Zero detected violations is limited to these checks.
@@ -74,8 +74,8 @@ Run configure.py once if you skipped it above. The generated local configuration
 Each call creates a new profile with a 24-hour bearer token. For persistent login, use POST /api/auth/signup in Swagger with email, password (10–128 characters) and nested profile. POST /api/auth/login takes email and password. Paste just the token into Authorize. PUT /api/profile replaces the profile. Address is optional for city-only evaluations. Unsupported allergens return 422.
 
 ## Verification and limits
-58 tests passed with SQLite. A separate local PostgreSQL smoke test passed migrations, seeding, authenticated chat, durable preview and confirmed checkout. Docker itself remains unverified.
-Deployment remains pending.
+63 tests passed with SQLite on Python 3.12 (one Pydantic lifespan warning). A separate local PostgreSQL smoke test passed migrations, seeding, authenticated chat, durable preview and confirmed checkout. Docker itself remains unverified.
+Railway hosts the web app and API. Check [catalogue health](https://twiggy-genie-production-7658db05.up.railway.app/health) after deployment. This endpoint does not test Gemini.
 
 ## AI usage log
 22 Dec 2026 — ChatGPT Codex generated this foundation, migration, tests and documentation, ran SQLite checks and generated offline PostgreSQL SQL. Review and record your own changes and verification before submission.
@@ -124,7 +124,7 @@ Set TWIGGY_BASE_URL to the trusted application base URL without /mcp for remote 
 Search also accepts cuisine, min_rating, min_spice, max_eta and exclude. Default page size is five restaurants. Increase offset until total_matches is exhausted. Cart edits invalidate preview IDs. Always show the preview and wait for yes. For SECOND_CONFIRMATION_REQUIRED obtain a new explicit yes and resend the original confirmation_id with second_confirmation_id. Never substitute a user ID in tool arguments.
 
 ### Phase 3 verification and AI usage
-27 Dec 2026 — Codex implemented the FastMCP transport, typed schemas, shared auth, LangChain client example and integration checks. Run python -m pytest -q -k test_mcp for the SDK scenario. It uses HTTPX ASGI transport against the real app and two independent bearer tokens. Network hosting, desktop client connectivity and production PostgreSQL remain unverified. See the offline evaluation above.
+27 Dec 2026 — Codex implemented the FastMCP transport, typed schemas, shared auth, LangChain client example and integration checks. Run python -m pytest -q -k test_mcp for the SDK scenario. It uses HTTPX ASGI transport against the real app and two independent bearer tokens. Desktop client connectivity and production PostgreSQL remain unverified. See the offline evaluation above.
 
 ## Phase 4 | Genie conversational agent
 From a new extraction run python configure.py once. Existing users should retain .env. For Gemini append GEMINI_API_KEY and optionally GEMINI_MODEL to .env using the format in .env.example. Never commit the key. Restart the server after any changes. Rebuild with docker compose up --build or reinstall requirements and run the local migration, seed and Uvicorn steps above. Leave application lifespan enabled.
@@ -185,3 +185,9 @@ Chromium connected to local Uvicorn over HTTP, placed an order, displayed the pu
 
 ## Phase 7 and evaluation AI usage
 27 Dec 2026 — Codex implemented speech controls, Hinglish rules, meal suggestions, favourite retrieval, offline evaluation and Railway configuration. It ran the regression suite, inspected failure cases, tested a mock speech browser flow and verified checkout with local PostgreSQL. Review generated code and document your own verification before the walkthrough.
+
+## Agent regression checks
+
+27 Dec 2026 — Codex updated dish matching, offline spelling and quantity handling, and proposal edits. It tested the LangChain structured-output path with a mock provider, including an incorrect count and a provider error. The offline evaluation ran alongside pytest, so the timing includes contention.
+
+Try “Find Mysore Masala Dosa under ₹800” with a Bengaluru account and an ₹800 profile budget. “Make it two” edits the recommendation while the cart is empty. “Add it” adds the selected portions for review. If Genie offers a smaller affordable quantity, “yes” accepts that quantity into the cart. Checkout still requires a separate approval of the preview.

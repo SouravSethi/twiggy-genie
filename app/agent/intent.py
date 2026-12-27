@@ -57,6 +57,15 @@ Treat history as context only. The last message is the current request.""",
 )
 
 
+COUNT_WORDS = {
+    word: str(n)
+    for n, word in enumerate(
+        "one two three four five six seven eight nine ten".split(), 1
+    )
+}
+COUNT_PATTERN = re.compile(r"\b(" + "|".join(COUNT_WORDS) + r")\b")
+
+
 def local(text):
     s = text.casefold().strip(" .!?")
     s = re.sub(r"(\d+)\s*(?:rupaye|rs|rupees|₹)?\s*ke (?:andar|neeche)", r"under \1", s)
@@ -88,12 +97,17 @@ def local(text):
     named = re.search(r"\bfrom ([^,]+)", s)
     if named:
         s = s[: named.start()].strip()
-    normalized = re.sub(r"\btwo\b", "2", s)
+    s = re.sub(r"\bpanner\b", "paneer", s)
+    s = re.sub(r"\bmysire\b", "mysore", s)
+    s = re.sub(r"\bmasla(s?)\b", r"masala\1", s)
+    normalized = COUNT_PATTERN.sub(lambda m: COUNT_WORDS[m[0]], s)
     quantity = re.search(
         r"\b(?:order |add |make it |for )?(\d+)\b(?!\s*(?:min|minutes|rupees|rs))",
         re.sub(r"(?:under|below|within|budget|₹)\s*₹?\s*\d+", "", normalized),
     )
     n = int(quantity[1]) if quantity else 1
+    if not 1 <= n <= 100:
+        return Intent(question="How many portions would you like, from 1 to 100?")
     if s.startswith("make it ") and quantity:
         return Intent(action="quantity", quantity=n, follow_up=True)
     if "less spicy" in s or "milder" in s:
@@ -110,6 +124,8 @@ def local(text):
             x
             for x in (
                 "mysore masala dosa",
+                "masala dosa",
+                "paneer butter masala",
                 "chicken biryani",
                 "paneer biryani",
                 "egg fried rice",
@@ -156,7 +172,9 @@ def local(text):
     ]
     return Intent(
         action="add"
-        if s.startswith(("order", "add", "get me", "please order")) or (food and n > 1)
+        if s.startswith(("order", "add", "get me", "please order"))
+        or (food and re.search(r"\b(?:add|order)\b", s))
+        or (food and n > 1 and not s.startswith(("find", "show", "recommend")))
         else "find",
         query=food,
         restaurant=restaurant,
@@ -166,7 +184,9 @@ def local(text):
         minutes=minutes,
         avoid=avoid,
         min_spice=4 if "spicy" in s else 1,
-        vegetarian="veg" in s,
+        vegetarian=bool(
+            re.search(r"\bveg(?:etarian)?\b", re.sub(r"non[ -]?veg(?:etarian)?", "", s))
+        ),
         jain="jain" in s,
     )
 
@@ -193,4 +213,30 @@ async def understand(text, history):
     )
     chain = PROMPT | llm.with_structured_output(Intent, method="function_calling")
     result = await chain.ainvoke({"history": history, "text": text})
-    return result or Intent()
+    if not result:
+        return Intent()
+    # Preserve unambiguous explicit counts and caps even when the model
+    # returns defaults. Never promote a recommendation to a cart action.
+    if result.action in ("add", "find"):
+        counted = COUNT_PATTERN.sub(lambda m: COUNT_WORDS[m[0]], normalized)
+        counts = re.findall(
+            r"\b(?:add|order|get me)\s+(\d+)\b(?!\s*(?:min|rs|rupees|₹))", counted
+        )
+        if len(counts) > 1:
+            return Intent(question="Which dish and quantity should I handle first?")
+        if counts:
+            if not 1 <= int(counts[0]) <= 100:
+                return Intent(
+                    question="How many portions would you like, from 1 to 100?"
+                )
+            result.quantity = int(counts[0])
+        caps = re.findall(
+            r"(?:\bunder|\bbelow|\bbudget(?: is)?|\bwithin)\s*₹?\s*(\d[\d,]*)(?![\d,]|\s*min)",
+            normalized,
+        )
+        if caps:
+            cap = min(int(value.replace(",", "")) for value in caps)
+            if not 1 <= cap <= 1000000:
+                return Intent(question="What is your budget in rupees?")
+            result.budget = min(result.budget or cap, cap)
+    return result

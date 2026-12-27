@@ -17,9 +17,11 @@ class State(TypedDict, total=False):
     route: str
     limits: dict
     suggestion: dict
+    accept_offer: bool
 
 
 def answer(reply, **fields):
+    fields.setdefault("accept_offer", False)
     return dict(reply=reply, route="finish", pending={}, **fields)
 
 
@@ -33,6 +35,15 @@ def describe(cart):
 def build(saver, call, budget):
     async def interpret(s):
         msg = s["text"].strip()
+        if (
+            s.get("accept_offer")
+            and s.get("suggestion")
+            and msg.casefold().strip(" .!") in ("yes", "haan", "ha")
+        ):
+            plan = Intent(
+                action="add", quantity=s["suggestion"]["quantity"], follow_up=True
+            )
+            return dict(plan=plan.model_dump(), route="act", accept_offer=False)
         if msg.casefold().strip(".!") in ("yes", "confirm", "haan", "ha"):
             return answer("There is no pending approval. Ask for a cart preview first.")
         if msg.casefold() in ("add it", "order it", "add that", "order that") and s.get(
@@ -109,6 +120,25 @@ def build(saver, call, budget):
             )
 
         old = None
+        # Editing an unadded recommendation must not mutate the cart.
+        suggestion = s.get("suggestion") or {}
+        if (
+            action == "quantity"
+            and not lines
+            and suggestion.get("price")
+            and not p.target
+        ):
+            total = p.quantity * suggestion["price"]
+            if total > cap:
+                return answer(
+                    f"That would cost ₹{total}, above ₹{cap}. What quantity would you like?",
+                    cart=cart,
+                )
+            return answer(
+                f"{p.quantity} × {suggestion['name']} · ₹{total}. Say “add it” to add this choice.",
+                cart=cart,
+                suggestion={**suggestion, "quantity": p.quantity},
+            )
         if action in ("quantity", "swap"):
             matches = [d for d in lines if p.target.casefold() in d["name"].casefold()]
             if len(matches) != 1:
@@ -141,6 +171,9 @@ def build(saver, call, budget):
                 s.get("suggestion")
                 if s["text"].casefold().strip(" .!?")
                 in (
+                    "yes",
+                    "haan",
+                    "ha",
                     "add it",
                     "order it",
                     "add that",
@@ -162,6 +195,12 @@ def build(saver, call, budget):
                 exclude=avoid,
                 limit=20,
             )
+
+            # MCP search also matches restaurant names. A dish request must
+            # match the dish itself, including in the over-budget path.
+            def eligible(d):
+                return p.query.casefold() in d["name"].casefold() and safe(d)
+
             options = []
             for r in results["restaurants"]:
                 if (
@@ -179,7 +218,7 @@ def build(saver, call, budget):
                         or (p.milder and d["spice_level"] >= old["spice_level"])
                     ):
                         continue
-                    if safe(d):
+                    if eligible(d):
                         options.append((d, r))
             if not options:
                 requested = []
@@ -206,7 +245,7 @@ def build(saver, call, budget):
                             or r["name"].casefold() == p.restaurant.casefold()
                         )
                         for d in r["dishes"]
-                        if safe(d)
+                        if eligible(d)
                     ]
                 if requested:
                     d, r = min(requested, key=lambda pair: pair[0]["price"])
@@ -224,6 +263,10 @@ def build(saver, call, budget):
                                 f"₹{remaining}. Up to {affordable} would cost "
                                 f"₹{affordable * d['price']}.{second_confirmation} "
                                 f"Would you like to add {affordable} instead?",
+                                suggestion=dict(
+                                    dish_id=d["dish_id"], quantity=affordable
+                                ),
+                                accept_offer=True,
                                 cart=cart,
                                 limits=limits,
                             )
@@ -288,6 +331,7 @@ def build(saver, call, budget):
                         cart=cart,
                         limits=limits,
                         suggestion=dict(dish_id=d["dish_id"], quantity=quantity),
+                        accept_offer=True,
                     )
                 return answer(
                     f"No safe match for {n} item(s) within ₹{remaining} remaining "
@@ -301,7 +345,12 @@ def build(saver, call, budget):
             if action == "find":
                 return answer(
                     f"{n} × {d['name']} from {r['name']} · ₹{n * d['price']} · {d['eta_minutes']} min. Say “add it” to add this choice.",
-                    suggestion=dict(dish_id=d["dish_id"], quantity=n),
+                    suggestion=dict(
+                        dish_id=d["dish_id"],
+                        quantity=n,
+                        price=d["price"],
+                        name=d["name"],
+                    ),
                     cart=cart,
                     limits=limits,
                 )
@@ -323,6 +372,7 @@ def build(saver, call, budget):
             cart=preview,
             limits=limits,
             suggestion={},
+            accept_offer=False,
             pending={"confirmation_id": key},
             reply=describe(preview) + ". Place this order? Reply yes or no.",
             route="gate",

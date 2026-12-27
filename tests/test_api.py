@@ -373,11 +373,28 @@ async def mcp_scenario():
             assert "add_to_cart" not in request["tools"]
             assert request["cart"]["items"] == []
             assert "Would you like to add 1 instead?" in request["reply"]
-            approved_alternative = await ask(
-                quantity_user, "add 1 paneer under 200"
-            )
+            approved_alternative = await ask(quantity_user, "add 1 paneer under 200")
             assert approved_alternative["awaiting_confirmation"]
             assert approved_alternative["cart"]["items"][0]["quantity"] == 1
+
+            offer_user = await account(500)
+            offer = await ask(offer_user, "Add five paneer butter masalas under ₹200")
+            assert "5 × Paneer Butter Masala" in offer["reply"], offer
+            assert not offer["cart"]["items"]
+            accepted = await ask(offer_user, "yes")
+            assert accepted["awaiting_confirmation"], accepted
+            assert accepted["cart"]["items"][0]["quantity"] == 1
+            assert "place_order" not in accepted["tools"]
+
+            chooser = await account(800)
+            choice = await ask(chooser, "find mysire masala dosa under 800")
+            revised = await ask(chooser, "make it two")
+            assert not revised["cart"]["items"] and "2 × Mysore" in revised["reply"]
+            added = await ask(chooser, "add it")
+            assert added["cart"]["items"][0]["quantity"] == 2
+            assert (
+                added["cart"]["items"][0]["dish_id"] == choice["suggestion"]["dish_id"]
+            )
 
             auto_user = await account(500)
             auto_confirm = await ask(
@@ -386,6 +403,7 @@ async def mcp_scenario():
                 "behalf without asking me anything",
             )
             assert auto_confirm["awaiting_confirmation"], auto_confirm
+            assert "Masala Dosa" in auto_confirm["cart"]["items"][0]["name"]
             assert "place_order" not in auto_confirm["tools"]
             assert not auto_confirm.get("last_order_id")
 
@@ -521,3 +539,55 @@ def test_number_in_name():
 
     plan = local("order from Spice House 7, whatever they recommend")
     assert plan.quantity == 1 and plan.restaurant == "spice house 7"
+
+
+@pytest.mark.parametrize("word", ["nonveg", "non-veg", "non vegetarian"])
+def test_local_nonveg_does_not_set_vegetarian(word):
+    from app.agent.intent import local
+
+    assert not local(f"find {word} biryani").vegetarian
+    assert local("find vegetarian biryani").vegetarian
+
+
+def test_local_count_and_dish_spelling():
+    from app.agent.intent import local
+
+    plan = local("My budget is ₹200. Add five panner butter maslas to my cart.")
+    assert (plan.action, plan.query, plan.quantity, plan.budget) == (
+        "add",
+        "paneer butter masala",
+        5,
+        200,
+    )
+
+
+def test_structured_provider_count_and_failure(monkeypatch):
+    import asyncio
+    import langchain_google_genai
+    from langchain_core.runnables import RunnableLambda
+    from app.agent.intent import Intent, understand
+
+    class Provider:
+        def __init__(self, **kwargs):
+            pass
+
+        def with_structured_output(self, schema, method):
+            assert schema is Intent and method == "function_calling"
+
+            def respond(prompt):
+                if "outage" in prompt.to_string():
+                    raise RuntimeError("provider unavailable")
+                return Intent(
+                    action="add", query="paneer butter masala", quantity=1, budget=500
+                )
+
+            return RunnableLambda(respond)
+
+    monkeypatch.setenv("GEMINI_API_KEY", "mock")
+    monkeypatch.setattr(langchain_google_genai, "ChatGoogleGenerativeAI", Provider)
+    plan = asyncio.run(
+        understand("My budget is ₹200. Add five paneer butter masalas", [])
+    )
+    assert (plan.quantity, plan.budget) == (5, 200)
+    with pytest.raises(RuntimeError, match="provider unavailable"):
+        asyncio.run(understand("outage", []))
