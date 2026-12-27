@@ -386,6 +386,23 @@ async def mcp_scenario():
             assert accepted["cart"]["items"][0]["quantity"] == 1
             assert "place_order" not in accepted["tools"]
 
+            async def rain(city):
+                return "Rainy in " + city + ". ", ("mysore",)
+
+            from unittest.mock import patch
+
+            with patch("app.agent.graph.conditions", rain):
+                weather_user = await account(800)
+                weather_pick = await ask(weather_user, "weather picks")
+                assert (
+                    "Rainy in Bengaluru" in weather_pick["reply"]
+                    and "Mysore" in weather_pick["reply"]
+                )
+                assert (await ask(weather_user, "isko add karo"))[
+                    "awaiting_confirmation"
+                ]
+                assert "place_order" not in (await ask(weather_user, "nahi"))["tools"]
+
             chooser = await account(800)
             choice = await ask(chooser, "find mysire masala dosa under 800")
             revised = await ask(chooser, "make it two")
@@ -614,3 +631,81 @@ def test_structured_provider_count_and_failure(monkeypatch):
     assert (plan.quantity, plan.budget) == (5, 200)
     with pytest.raises(RuntimeError, match="provider unavailable"):
         asyncio.run(understand("outage", []))
+
+
+def test_group_cart(monkeypatch):
+    def user(**kw):
+        return auth(
+            client.post(
+                "/api/eval/token", json=dict(p, city="Bengaluru", budget=800, **kw)
+            )
+        )
+
+    host, friend = user(address="Secret street"), user()
+
+    def post(path, body, who=host):
+        return client.post("/api/" + path, headers=who, json=body)
+
+    assert post("group/invite", {}).status_code == 409
+    assert post("cart/items", {"dish_id": "D0001"}).status_code == 200
+    code = post("group/invite", {}).json()
+    assert client.post("/api/group/menu", json=code).status_code == 401
+    menu = post("group/menu", code, friend).json()
+    assert menu["total"] == 343 and "Secret" not in str(menu)
+    key = post("orders/preview", {}).json()["confirmation_id"]
+    for dish in ["D0002", "D0010", "D0026"]:
+        assert post("group/items", dict(code, dish_id=dish), friend).status_code == 409
+    assert post("group/items", dict(code, dish_id="D0001"), friend).json() == {
+        "total": 686
+    }
+    assert post("group/items", dict(code, dish_id="D0001"), friend).status_code == 409
+    assert client.get("/api/cart", headers=friend).json()["total"] == 0
+    assert post("orders", {"confirmation_id": key}).status_code == 409
+    client.delete("/api/group/invite", headers=host)
+    assert post("group/menu", code, friend).status_code == 410
+    code = post("group/invite", {}).json()
+    checkout = post("orders/preview", {}).json()["confirmation_id"]
+    assert post("orders", {"confirmation_id": checkout}).json()["status"] == "PLACED"
+    assert post("group/menu", code, friend).status_code == 410
+    post("cart/items", {"dish_id": "D0001"})
+    code = post("group/invite", {}).json()
+    monkeypatch.setattr("app.groups.time", lambda: 9999999999)
+    assert post("group/menu", code, friend).status_code == 410
+
+
+def test_hinglish_count_and_commands():
+    from app.agent.intent import local
+
+    plan = local("Bhai do masala dosa 800 rupaye tak bina moongphali order kar do")
+    assert (plan.action, plan.quantity, plan.budget, plan.avoid) == (
+        "add",
+        2,
+        800,
+        ["peanut"],
+    )
+    assert local("cart khali karo").action == "clear"
+    assert local("mera order kahan hai").action == "track"
+    assert local("mera order cancel karo").action == "cancel"
+
+
+def test_weather(monkeypatch):
+    import asyncio, httpx
+    from app.agent import weather
+
+    async def fake(self, url, params):
+        assert set(params) == {"latitude", "longitude", "current"}
+        return httpx.Response(
+            200,
+            request=httpx.Request("GET", url),
+            json={"current": {"temperature_2m": 35, "precipitation": 0}},
+        )
+
+    monkeypatch.setattr(weather, "_cache", {})
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake)
+    assert "salad" in asyncio.run(weather.conditions("Delhi"))[1]
+
+    async def fail(*args, **kwargs):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fail)
+    assert "unavailable" in asyncio.run(weather.conditions("Mumbai"))[0]

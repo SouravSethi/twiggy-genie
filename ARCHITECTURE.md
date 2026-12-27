@@ -85,3 +85,11 @@ The client uses fetch with bearer headers and a UTF-8 streaming decoder. The tra
 
 ## Preferences and speech
 The favourite tool looks at up to 100 non-cancelled orders for the authenticated user, counts dish occurrences in delivered orders and checks current availability, diet and price. Suggestions return through the normal catalogue search, where chat constraints are applied. No embeddings or extra profile service are needed. Time suggestions use the Asia/Kolkata clock. Voice input only fills the composer. It cannot send a checkout command without an explicit user action.
+
+## Shared carts
+
+An authenticated host can issue one random link per nonempty cart. The URL fragment carries the invitation, separate from login credentials. The server stores a SHA-256 digest and expiry on the cart. A friend presents the code in a POST body with their own authentication. The guest menu returns the restaurant, city, total and eligible choices without the host address, cart credentials or order history. Each contribution is one serving from the selected restaurant. Both profiles filter added dishes. The guest budget limits the individual dish and the host budget limits the entire basket. The host lock serializes changes with normal commerce operations. Every edit invalidates checkout approval. Clearing the basket, updating the host profile, closing the link or completing checkout revokes the invitation. There are no individual payments or guest checkout rights.
+
+## Weather ranking
+
+The graph obtains eligible options through MCP first. For a weather recommendation it sends only the configured city centre and requested measurement names to Open-Meteo. A process-local cache keeps successful results for ten minutes and failures for thirty seconds. Rain or temperatures below 20°C favour warm dishes. At 30°C or above in dry conditions it favours lighter or cool options. No eligible weather match falls back to ordinary ranking. The service cannot override dietary filters or initiate checkout.

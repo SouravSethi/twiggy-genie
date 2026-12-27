@@ -5,6 +5,7 @@ from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt
 from .intent import Intent, understand
+from .weather import conditions
 
 
 class State(TypedDict, total=False):
@@ -38,6 +39,16 @@ def build(saver, call, budget):
     async def interpret(s):
         msg = s["text"].strip()
         command = msg.casefold().strip(" .!?")
+        if command in (
+            "ise add karo",
+            "isko add karo",
+            "ye add kar do",
+            "yeh add karo",
+            "isko cart mein daalo",
+        ):
+            command = "add it"
+        if command in ("do kar ke add karo", "isko do karke add karo"):
+            command = "add it twice"
         choice = s.get("suggestion") or {}
         approved_offer = s.get("accept_offer") and command in ("yes", "haan", "ha")
         double_add = re.fullmatch(
@@ -87,6 +98,8 @@ def build(saver, call, budget):
             "cancel my order",
             "cancel order",
             "cancel the order",
+            "mera order cancel karo",
+            "order cancel karo",
         ):
             return answer(
                 "Do you want to cancel the last order? Type “cancel my order” to proceed."
@@ -361,10 +374,22 @@ def build(saver, call, budget):
                     limits=limits,
                     suggestion={},
                 )
+            note = ""
+            if action == "find" and p.weather:
+                note, keywords = await conditions(cart["city"])
+                matches = [
+                    pair
+                    for pair in options
+                    if any(k in pair[0]["name"].casefold() for k in keywords)
+                ]
+                if matches:
+                    options = matches
+                elif keywords:
+                    note += "No matching seasonal dish. Top eligible pick: "
             d, r = max(options, key=lambda pair: (pair[0]["rating"], -pair[0]["price"]))
             if action == "find":
                 return answer(
-                    f"{n} × {d['name']} from {r['name']} · ₹{n * d['price']} · {d['eta_minutes']} min. Say “add it” to add this choice.",
+                    f"{note}{n} × {d['name']} from {r['name']} · ₹{n * d['price']} · {d['eta_minutes']} min. Say “add it” to add this choice.",
                     suggestion=dict(
                         dish_id=d["dish_id"],
                         quantity=n,

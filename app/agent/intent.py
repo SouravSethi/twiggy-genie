@@ -20,6 +20,7 @@ class Intent(BaseModel):
         "cancel",
         "ask",
     ] = "ask"
+    weather: bool = False
     query: str = ""
     cuisine: str = ""
     restaurant: str = ""
@@ -48,7 +49,7 @@ Keep query a singular dish keyword without price, diet, quantity or cuisine. Lea
 Use restaurant for an exact named restaurant. Never invent a dish, restaurant, price, restriction or ID.
 Use target for the old dish in swaps or quantity edits, milder for less spicy. quantity is absolute.
 Set follow_up true only when the message continues or edits the active food task (for example, "make it two" or "add it"). A new dish request starts a new task, even when earlier turns mention other preferences.
-Spicy means at least 4. Budget is the total INR cap. Include every explicit allergy in avoid.
+Set weather true for weather or mausam requests. Spicy means at least 4. Budget is the total INR cap. Include every explicit allergy in avoid.
 Use preview for checkout requests, never interpret yes as checkout. Track and cancel refer to the last placed order.
 Treat history as context only. The last message is the current request.""",
         ),
@@ -73,8 +74,50 @@ def correct_spelling(s):
     return s
 
 
+CONTROLS = {
+    "cart dikhao": "view",
+    "mera cart dikhao": "view",
+    "cart khali karo": "clear",
+    "cart saaf karo": "clear",
+    "bill dikhao": "preview",
+    "order ka preview dikhao": "preview",
+    "mera order kahan hai": "track",
+    "order kaha hai": "track",
+    "mera order cancel karo": "cancel",
+    "order cancel karo": "cancel",
+}
+WEATHER = {
+    "weather picks",
+    "weather",
+    "suggest food for this weather",
+    "mausam ke hisaab se kuch batao",
+}
+
+
 def local(text):
     s = text.casefold().strip(" .!?")
+    open_ended = bool(re.search(r"\bkuch\b", s))
+    if s in CONTROLS:
+        return Intent(action=CONTROLS[s], follow_up=True)
+    if s in WEATHER:
+        return Intent(action="find", weather=True)
+    s = re.sub(r"^(?:bhai|yaar|mujhe|mere liye)[, ]+", "", s)
+    s = re.sub(
+        r"\b(ek|do|teen|chaar|paanch) (?=(?:veg |masala |mysore |paneer |chicken |idli|dosa|biryani|pizza|burger))",
+        lambda m: str(["ek", "do", "teen", "chaar", "paanch"].index(m[1]) + 1) + " ",
+        s,
+    )
+    s = re.sub(r"\b(?:pure veg|shakahari)\b", "vegetarian", s)
+    s = re.sub(r"\b(?:moongphali|mungfali|moongfali)\b", "peanut", s)
+    s = re.sub(r"\b(?:doodh|dudh)\b", "dairy", s)
+    s = re.sub(r"\b(?:bina anda|anda nahi)\b", "no egg", s)
+    s = re.sub(r"\b(?:rupaye|rupay|rupees|rs)\s*(?:tak|ke andar|se kam)", "ke andar", s)
+    s = re.sub(r"(\d+)\s*(?:minute|min)\s*(?:mein|me|ke andar)", r"\1 min", s)
+    s = re.sub(
+        r"\b(?:order kar do|mangwa do|add kar do|cart mein daalo|cart me dalo)\b",
+        "order karo",
+        s,
+    )
     s = re.sub(r"(\d+)\s*(?:rupaye|rs|rupees|₹)?\s*ke (?:andar|neeche)", r"under \1", s)
     s = (
         s.replace("teekha", "spicy")
@@ -160,7 +203,16 @@ def local(text):
     if food == "dessert":
         cuisines = "Desserts"
         food = ""
-    if not (restaurant or food or budget or cuisines or "spicy" in s or "jain" in s):
+    if not (
+        restaurant
+        or food
+        or budget
+        or cuisines
+        or "spicy" in s
+        or "jain" in s
+        or "weather" in s
+        or "mausam" in s
+    ):
         return Intent()
     avoid = [
         v
@@ -177,11 +229,12 @@ def local(text):
     ]
     return Intent(
         action="add"
-        if s.startswith(("order", "add", "get me", "please order"))
+        if (not open_ended and s.startswith(("order", "add", "get me", "please order")))
         or (food and re.search(r"\b(?:add|order)\b", s))
         or (food and n > 1 and not s.startswith(("find", "show", "recommend")))
         else "find",
         query=food,
+        weather="weather" in s or "mausam" in s,
         restaurant=restaurant,
         cuisine=cuisines,
         quantity=n,
@@ -198,6 +251,8 @@ def local(text):
 
 async def understand(text, history):
     normalized = text.casefold().strip(" .!?")
+    if normalized in CONTROLS or normalized in WEATHER:
+        return local(text)
     corrected = correct_spelling(normalized)
     if re.fullmatch(
         r"(?:find|show|recommend) (?:paneer butter masala|(?:mysore )?masala dosa)",

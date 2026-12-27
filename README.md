@@ -39,7 +39,7 @@ Try “order mysore masala dosa” in guest mode. Review the total and respond w
 
 **Try it** — Start with the Windows instructions below. For an isolated test login, open the app and start a guest chat. No password or shared credentials are required. Use the profile menu to set city, budget, diet and allergens. Guest data does not migrate to a new login.
 
-**Status** — Local app, commerce, MCP, checkouts, tracking and evaluation harness implemented. Browser voice support varies. No group ordering or weather integration. [Railway demo](https://twiggy-genie-production-7658db05.up.railway.app/). External Python MCP client verified. Desktop clients and live Gemini evaluation across the dataset remain unverified. Use a single application worker and simulated data. Plan throttling and temporary-account cleanup before external use.
+**Status** — Local app, commerce, MCP, checkouts, tracking and evaluation harness implemented. Browser voice support varies. Group invitations and city weather suggestions are available. [Railway demo](https://twiggy-genie-production-7658db05.up.railway.app/). External Python MCP client verified. Desktop clients and live Gemini evaluation across the dataset remain unverified. Use a single application worker and simulated data. Plan throttling and temporary-account cleanup before external use.
 
 ## Evaluation results
 
@@ -62,6 +62,10 @@ Timing includes chat turns and any scripted yes, excluding setup, token issuance
 **Regression found** — The initial offline parser mistook the 7 in “Spice House 7” for a serving count. The parser now extracts the restaurant before parsing numeric quantities. A regression test checks both values. This fixed the incorrect quantity without changing the pass count.
 
 ## Bonus features
+
+- **Group order** — Add a first dish, then choose **Start group order** in the cart. Copy the private link to friends. They can open it in another browser, review their preferences, choose **See eligible dishes** and add an item. The host cart refreshes every five seconds. Review the updated cart and confirm as host. Anyone holding the link can contribute using a guest profile. The link expires after 30 minutes. Use **Close link** to end access sooner.
+- **Weather picks** — Choose the weather suggestion or type “mausam ke hisaab se kuch batao”. Genie requests city-centre temperature and precipitation from [Open-Meteo](https://open-meteo.com/) and ranks eligible dishes. It labels the fallback when weather data is unavailable. The public API is intended here for a non-commercial demo.
+- **Hinglish** — Try “Bhai do masala dosa 800 rupaye tak bina moongphali order kar do”, “isko add karo”, “bill dikhao”, “cart khali karo”, “mera order kahan hai” or “order cancel karo”. Only explicit approval at a checkout prompt can place an order. For a demo with two dosas, first set an adequate account budget.
 
 - Try “300 ke andar teekha dosa order karo bina moongfali”, “do kar do”, “cart dikhao” and “haan”. Offline mode supports selected Romanized phrases. Replies are in English.
 - Select Speak, consent to microphone processing, review the transcript and press Send. Read replies is opt-in. Recognition can use an external browser service. Use HTTPS or localhost. Chromium checks used mocked recognition and synthesis, not a physical microphone.
@@ -99,7 +103,7 @@ Run configure.py once if you skipped it above. The generated local configuration
 Each call creates a new profile with a 24-hour bearer token. For persistent login, use POST /api/auth/signup in Swagger with email, password (10–128 characters) and nested profile. POST /api/auth/login takes email and password. Paste just the token into Authorize. PUT /api/profile replaces the profile. Address is optional for city-only evaluations. Unsupported allergens return 422.
 
 ## Verification and limits
-63 tests passed with SQLite on Python 3.12 (one Pydantic lifespan warning). A separate local PostgreSQL smoke test passed migrations, seeding, authenticated chat, durable preview and confirmed checkout. Docker itself remains unverified.
+66 tests passed with SQLite on Python 3.12 (one Pydantic lifespan warning). A separate local PostgreSQL smoke test passed migrations, seeding, authenticated chat, durable preview and confirmed checkout. Docker itself remains unverified.
 Railway hosts the web app and API. Check [catalogue health](https://twiggy-genie-production-7658db05.up.railway.app/health) after deployment. This endpoint does not test Gemini.
 
 ## AI usage log
@@ -222,3 +226,5 @@ Try “Find Mysore Masala Dosa under ₹800” with a Bengaluru account and an �
 On 27 Dec 2026 Codex ran the official Python SDK from outside Railway over HTTPS against application revision `af8f893`. The included smoke client discovered 11 tools and verified a ₹343 cart. A separate two-account SDK check exercised all eight required tools, including simulated placement, tracking and cancellation. It checked input and output schemas, rejected missing and invalid bearer credentials, blocked peanut and non-vegetarian dishes, and verified that a second account could neither use the first account’s preview nor track its order. Missing and replayed confirmations failed. The two-account sequence is also covered locally by `python -m pytest -q -k test_mcp`.
 
 Codex also helped with follow-up dish selection, spelling normalization, regression tests, catalogue review and documentation. The evaluation figures above are offline measurements. The remote MCP checks do not measure LLM quality.
+
+27 Dec 2026 — Codex added the invitation endpoints, database migration, shared-cart UI, weather ranking, additional Hinglish controls and tests. The original offline sample evaluation does not score these bonus features.

@@ -172,6 +172,8 @@ def edit(db, user, changes, increment=False):
         else:
             items.pop(key, None)
     result = quote(db, user, items)
+    if not items:
+        cart.invite_digest = cart.invite_until = None
     cart.items = items
     invalidate(cart)
     db.commit()
@@ -223,6 +225,7 @@ def place(db, user, data):
     )
     db.add(order)
     cart.items = {}
+    cart.invite_digest = cart.invite_until = None
     invalidate(cart)
     db.commit()
     return status(order)

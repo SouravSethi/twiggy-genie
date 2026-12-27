@@ -1,3 +1,4 @@
+from app import groups
 from app import commerce as shop
 from app.db import Cart
 from fastapi import Query
@@ -36,6 +37,7 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Commerce", version="0.7.0", lifespan=lifespan)
 app.router.add_route("/mcp", endpoint, methods=["POST", "GET", "DELETE"])
 app.include_router(router)
+app.include_router(groups.router)
 
 
 @app.post("/api/eval/token")
@@ -90,6 +92,7 @@ def update(
     cart = db.get(Cart, user.id)
     if cart:
         shop.invalidate(cart)
+        cart.invite_digest = cart.invite_until = None
     for k, v in profile.model_dump().items():
         setattr(user, k, v)
     db.commit()

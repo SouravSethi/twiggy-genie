@@ -79,6 +79,8 @@ class Cart(Base):
     expires = Column(Integer)
     snapshot = Column(JSON)
     challenge = Column(String)
+    invite_digest = Column(String(64), unique=True, index=True)
+    invite_until = Column(Integer)
 
 
 class Order(Base):

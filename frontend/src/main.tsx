@@ -3,6 +3,7 @@ import { events, labels, stages } from "./events";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  CloudSun, Users,
   Sparkles,
   MapPin,
   ArrowUp,
@@ -109,8 +110,9 @@ const presets = [
   ["Spicy under ₹300", "Find something spicy under 300"],
   ["Quick delivery", "Find dosa within 30 minutes"],
   mealSuggestion(),
+  ["Weather picks", "Weather picks"],
 ];
-const icons = [Flame, Clock, Utensils];
+const icons = [Flame, Clock, Utensils, CloudSun];
 
 type Activity = { name: string; ok?: boolean; ms?: number };
 function App() {
@@ -122,7 +124,11 @@ function App() {
     [draft, setDraft] = useState(defaults);
   const [token, setToken] = useState(sessionStorage.twiggy || ""),
     [kind, setKind] = useState(sessionStorage.kind || "");
-  const [panel, setPanel] = useState(""),
+  const [join, setJoin] = useState(() => new URLSearchParams(location.hash.slice(1)).get("group") || "");
+  const [shared, setShared] = useState<{restaurant:string; city:string; total:number; dishes:Dish[]}>();
+  const [link, setLink] = useState(sessionStorage.groupLink || "");
+  const [notice, setNotice] = useState("");
+  const [panel, setPanel] = useState(join ? "join" : ""),
     [view, setView] = useState("chat"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -139,7 +145,7 @@ function App() {
     dialog = useRef<HTMLDialogElement>(null);
   const count = cart.items.reduce((total, item) => total + item.quantity, 0);
   function logout() {
-    for (const k of ["twiggy", "kind", "order"]) sessionStorage.removeItem(k);
+    for (const k of ["twiggy", "kind", "order", "groupLink"]) sessionStorage.removeItem(k);
     location.reload();
   }
   async function api(
@@ -269,6 +275,62 @@ function App() {
       window.clearTimeout(timer);
     };
   }, [order, token]);
+  function forgetLink() {
+    sessionStorage.removeItem("groupLink");
+    setLink("");
+    setNotice("");
+  }
+  useEffect(() => {
+    function incoming() {
+      const code = new URLSearchParams(location.hash.slice(1)).get("group");
+      if (code) {
+        setJoin(code);
+        setShared(undefined);
+        setNotice("");
+        setPanel("join");
+      }
+    }
+    window.addEventListener("hashchange", incoming);
+    return () => window.removeEventListener("hashchange", incoming);
+  }, []);
+  useEffect(() => {
+    if (!link || !token || busy) return;
+    let cancelled = false;
+    const id = setInterval(async () => {
+      try {
+        const next: Cart = await api("cart");
+        if (cancelled) return;
+        if (!next.items.length) forgetLink();
+        if (JSON.stringify(cart.items) !== JSON.stringify(next.items)) {
+          setCart(next);
+          setPending(false);
+          setNotice("Cart updated. Review the new total before checkout.");
+        }
+      } catch {
+        if (!cancelled) setNotice("Could not refresh. Retrying…");
+      }
+    }, 5000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [link,token,busy,cart]);
+  function groupMenu(dish?: Dish) {
+    void run(async () => {
+      const key = await ensure();
+      if (dish) {
+        await api("group/items","POST",{code:join,dish_id:dish.dish_id},key);
+        setNotice("Added " + dish.name + " to the host’s cart.");
+      }
+      setShared(await api("group/menu","POST",{code:join},key));
+    });
+  }
+  function inviteFriends() {
+    void run(async () => {
+      const data = await api("group/invite","POST");
+      const url = location.origin + "/#group=" + data.code;
+      sessionStorage.groupLink = url;
+      setLink(url);
+      setNotice("");
+    });
+  }
   function open(name: string) {
     setDraft(profile);
     setError("");
@@ -369,6 +431,8 @@ function App() {
     await run(async () => {
       if (panel === "profile") {
         if (token) await api("profile", "PUT", draft);
+        forgetLink();
+        setShared(undefined);
         setProfile(draft);
         setPending(false);
         setRestaurants([]);
@@ -383,6 +447,8 @@ function App() {
         panel === "signup" ? { ...fields, profile: draft } : fields,
         "",
       );
+      forgetLink();
+      setShared(undefined);
       remember(result.token, "account");
       setProfile(await api("profile", "GET", undefined, result.token));
       setCart(empty);
@@ -485,6 +551,21 @@ function App() {
           >
             Review order <ArrowRight size={17} />
           </button>
+          <div className="group-box">
+            {link ? <>
+              <strong>Group order · Invite friends</strong>
+              <p>Anyone with the link can add dishes for 30 minutes. Only you can check out.</p>
+              <input readOnly aria-label="Group invitation link" value={link} onFocus={e=>e.target.select()} />
+              <div className="row">
+                <button onClick={async () => {
+                  try { await navigator.clipboard.writeText(link); setNotice("Link copied"); }
+                  catch { setNotice("Select and copy the link above."); }
+                }}>Copy link</button>
+                <button onClick={()=>void run(async()=>{await api("group/invite","DELETE");forgetLink();})}>Close link</button>
+              </div>
+              <small role="status">{notice}</small>
+            </> : <button onClick={inviteFriends}><Users size={17}/> Start group order</button>}
+          </div>
           <button className="small mt-3" onClick={() => send("clear cart")}>
             <Trash2 size={14} />
             Clear cart
@@ -573,6 +654,7 @@ function App() {
             <ChevronDown size={15} />
           </button>
         </div>
+        {join && <button className="signin mt-3" onClick={()=>open("join")}><Users size={16}/> Open group invitation</button>}
         {error && !panel && (
           <div className="error" role="alert">
             {error}
@@ -619,6 +701,7 @@ function App() {
                         );
                       })}
                     </div>
+                    <p className="hint mt-2">City weather by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">Open-Meteo</a></p>
                   </>
                 ) : (
                   <div className="history" aria-live="polite">
@@ -820,7 +903,25 @@ function App() {
             {error}
           </p>
         )}
-        {panel === "cart"
+        {panel === "join" ? (
+          <div className="account">
+            <h2>Join group order</h2>
+            <p>Pick a dish for the host’s cart. Only the host can review and place the order.</p>
+            <button className="small" onClick={()=>open("profile")}>Edit preferences · {diets[profile.diet]} · {profile.allergens.join(", ") || "No listed allergies"}</button>
+            <button disabled={busy} className="primary" onClick={()=>groupMenu()}>{shared ? "Refresh menu" : "See eligible dishes"}</button>
+            {notice && <p role="status">{notice}</p>}
+            {shared && <>
+              <strong>{shared.restaurant} · {shared.city} · Group total {currency(shared.total)}</strong>
+              {!shared.dishes.length && <p>No dishes fit both profiles and the remaining budget.</p>}
+              {shared.dishes.map(d=><div className="row item" key={d.dish_id}>
+                <div><b>{d.name}</b><p>{currency(d.price)} · {d.veg_type}</p>
+                  {d.allergens.length>0 && <p>Contains {d.allergens.join(", ")}</p>}</div>
+                <button className="signin" disabled={busy} onClick={()=>groupMenu(d)}>Add</button>
+              </div>)}
+            </>}
+            <button className="small" onClick={()=>{history.replaceState(null,"",location.pathname);setJoin("");setShared(undefined);setPanel("");setNotice("");}}>Leave invitation</button>
+          </div>
+        ) : panel === "cart"
           ? cartPanel
           : panel && (
               <form className="account" key={panel} onSubmit={account}>

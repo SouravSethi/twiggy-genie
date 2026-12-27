@@ -614,3 +614,25 @@ input[type="checkbox"] {
 .voice span {
   font-size: 12px;
 }
+
+.group-box {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #eef5e7;
+  font-size: 14px;
+}
+.group-box button {
+  color: #174932;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px;
+}
+.group-box input {
+  width: 100%;
+  padding: 8px;
+  margin: 8px 0;
+  border-radius: 8px;
+}
